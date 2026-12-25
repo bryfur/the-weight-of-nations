@@ -85,6 +85,7 @@ class Wardrobe:
         """The largest scale at which everything has room."""
         def filled(px, make):
             page = Page()
+            page.field = self.FIELD
             self.garments = {k: make(k, page, px) for k in sorted(want)}
             self.bodies = Bodies(page, self.skins, px > 1250)
             for n, (w, h) in {**self.STUFFS, **dict(stuffs)}.items():
@@ -99,7 +100,8 @@ class Wardrobe:
         raise SystemExit('the page is full')
 
     # ---- painting
-    PAINT = 2                                   # goes up when what is painted here, in near.py or in armies.py changes
+    FIELD = 1.0                                 # how much of the field sticks to them
+    PAINT = 3                                   # goes up when what is painted here, in near.py or in armies.py changes
 
     def pictures(self, name):
         """The page's two pictures; painted once and kept until something they come from changes."""
@@ -205,8 +207,8 @@ class Wardrobe:
         for x in (-0.09, 0.09):
             s.seam(x, 0.0, x, 0.42, 0.9, 0.0025, 0.6), s.stitch(x + 0.004, 0, x + 0.004, 0.42)
         s.seam(-0.2, 0.392, 0.2, 0.392, 0.5)
-        s.lay(np.clip(smooth(0.20, 0.02, s.z + 0.10 * s.noise(0.05, 7)) * (0.55 + 0.7 * s.noise(0.016, 8)), 0, 1) * 0.75, dirt, 0.9)
-        s.lay(np.clip(0.06 + 0.25 * s.noise(0.10, 9), 0, 0.25), dirt, 0.75)
+        s.lay(np.clip(smooth(0.27, 0.04, s.z + 0.12 * s.noise(0.05, 7)) * (0.60 + 0.7 * s.noise(0.016, 8)), 0, 1) * 0.80 * self.FIELD, dirt * 1.15, 0.9)
+        s.lay(np.clip(0.12 + 0.30 * s.noise(0.10, 9), 0, 0.32) * self.FIELD, dirt, 0.75)
         wrap = old(M['boots'][2]) if M['boots'][2] is not None else canvas
         s = P.sheet('puttee', 0.34, 0.42, rgb=wrap, rough=WOOL, seed=421)       # wound from the ankle to the knee
         s.wear(0.10), s.weave(0.06)
@@ -221,7 +223,7 @@ class Wardrobe:
         for z, k in ((0.168, 2.4), (0.180, 2.8), (0.193, 2.2), (0.205, 1.2)):
             s.height -= k * np.exp(-((s.z - z - 0.012 * top ** 2 - 0.0025 * np.sin(s.x * 60 + z * 90)) / 0.0024) ** 2) * smooth(0.85, 0.5, top)
         s.height += 1.4 * smooth(0.075, 0.068, s.z) * smooth(0.8, 0.6, top) + 1.0 * smooth(0.225, 0.229, s.z)       # the counter at the heel, the edge of the toe cap
-        s.lay(np.clip(smooth(0.25, 0.80, top + 0.35 * s.noise(0.03, 5)) * (0.75 + 0.5 * s.noise(0.012, 6)), 0, 1) * 0.8, dirt * 0.75, 0.92), s.lay(np.clip(0.06 + 0.3 * s.noise(0.05, 7), 0, 0.3), dirt * 0.8, 0.75)
+        s.lay(np.clip(smooth(0.25, 0.80, top + 0.35 * s.noise(0.03, 5)) * (0.75 + 0.5 * s.noise(0.012, 6)), 0, 1) * 0.85 * self.FIELD, dirt, 0.92), s.lay(np.clip(0.16 + 0.35 * s.noise(0.05, 7), 0, 0.40) * self.FIELD, dirt * 1.1, 0.75)
         s = P.sheet('sole', 0.62, 0.026, rgb=V(0.050, 0.036, 0.026), rough=0.8, seed=411)
         s.lay(np.clip(0.30 + 0.5 * s.noise(0.02, 3), 0, 0.7) * smooth(0.017, 0.012, s.z), dirt * 0.7, 0.92)
         s.rgb *= (1 - 0.6 * smooth(0.012, 0.017, s.z))[..., None]
@@ -370,6 +372,7 @@ class Wardrobe:
         now.face, now.skin, now.parts, now.key, now.covered, now.stout = self.faces[(h + 5 * i) % len(self.faces)], None, [], None, 9.0, 0.0
         d = getattr(f, 'who', {})
         now.folk, now.free = bool(d), not who.get('weapon')
+        now.scarf = any(getattr(h, 'of', None) is civil.scarf for h in d.get('head', ()))
         now.she, now.child = 'skirt' in d, d.get('head_size', 1.0) > 1
         if now.child:
             now.face = faces.CHILDREN[1 if now.she else (h + i) % 2 * 2]
@@ -394,8 +397,26 @@ class Wardrobe:
         if s == 4 and 'african' in self.skins:
             now.face, now.skin = faces.AFRICA[i % 2], self.skins.index('african')
 
+    def trousered(self, q):
+        """The trousers: what the coat hides of them is left out."""
+        now = self.now
+        if not hasattr(now, 'legs'):
+            return
+        (cloth, t, fl), (skirt, shape, hem, turned), stout = now.legs, getattr(now, 'over', (None, '', 0, False)), now.stout
+        if not skirt:
+            keep = lambda c: c[:, 2] < 1.045
+        elif shape == 'coat':
+            keep = lambda c: c[:, 2] < (1.03 if turned else hem + 0.43)
+        else:
+            keep = lambda c: (c[:, 2] < (0.90 if q == 0 else 0.86)) | (c[:, 0] > 0) & (np.abs(c[:, 1]) < 0.13) & (c[:, 2] < 0.99)
+        one = 'legs', t.name, bool(skirt), shape, q == 0, fl, stout, hem if shape == 'coat' else 0, turned
+        now.parts.append((self.once(one, lambda: t.skin(stout * 0.6, keep, flare=fl), cloth), 0.09 if skirt else 0.13, one))
+
     def fill(self, m, q):
         """Body and clothes last, with what is left of the triangles."""
+        if self.now.she and not any(k and k[0] == 'hair' for _, _, k in self.now.parts) and not self.now.scarf:
+            self.c_hair(m, q, civil.HAIRS['brown'], 'bun')
+        self.trousered(q)
         parts_, hat = self.now.parts, self.under(m)
         room = LIMIT[q] - m.triangles()
         whole = [(len(s.f), share) for s, share, _ in parts_]
@@ -413,7 +434,7 @@ class Wardrobe:
                     self.thinned[k] = s.thin(n)
                 t = self.thinned[k]
                 t = Skin(t.p, t.f, t.uv, (t.b0, t.b1, t.s), s.kind, s.tint)
-                if key and key[0] == 'head' and hat:
+                if key and key[0] in ('head', 'hair') and hat:
                     t.p = hat(t.p)
             t.into(m, tint=self.coloured(t))
         if q < 2 and not getattr(self.now, 'blind', False):
@@ -475,7 +496,7 @@ class Wardrobe:
         swap = [(b, k, getattr(self, 'b_' + k)) for k in ('head', 'hands', 'trousers', 'boots', 'jacket', 'sleeves', 'collar', 'shoulder_straps', 'belt', 'legs_bare', 'pelvis')]
         swap += [(g, k, getattr(self, 'g_' + k)) for k in ('three_pouches', 'pouch', 'two_pouches', 'bread_bag', 'canteen', 'gas_tin', 'spade', 'mess_tin', 'roll', 'y_straps', 'side_bag', 'back_pack', 'holster', 'lying_collar', 'stripes', 'armband', 'shell', 'dome', 'chin_strap', 'comb')]
         swap += [(civil, k, getattr(self, 'c_' + k)) for k in ('skirt', 'apron')]
-        swap += [(dress, 'settle', lambda m, deep=0.024, f=dress.settle: f(m, deep)), (arms, 'NEAR', q == 0)]
+        swap += [(dress, 'settle', lambda m, deep=0.024, f=dress.settle: f(m, deep)), (arms, 'NEAR', q == 0), (civil, 'HAIR', self.c_hair), (civil, 'HIGHER', 0.026)]
         kept = [(o, k, getattr(o, k)) for o, k, _ in swap]
         charts, hats = dict(paint.C), dict(g.HATS)
         paint.C.update(self.C)
@@ -543,16 +564,7 @@ class Wardrobe:
         s = self.once(one, lambda: a.skin(stout, pieces=None if skirt else range(6), hem=hem if skirt else None, turned=turned), {f'{n}{k}': coat for k in range(8 if skirt else 6)})
         now.coat = s, n
         now.parts.append((s, 0.31 if shape == 'coat' else 0.255, one))
-        if hasattr(now, 'legs'):                # what the coat hides of the trousers is left out
-            cloth, t, fl = now.legs
-            if not skirt:
-                keep = lambda c: c[:, 2] < 1.045
-            elif shape == 'coat':
-                keep = lambda c: c[:, 2] < (1.03 if turned else hem + 0.43)
-            else:
-                keep = lambda c: (c[:, 2] < (0.90 if q == 0 else 0.86)) | (c[:, 0] > 0) & (np.abs(c[:, 1]) < 0.13) & (c[:, 2] < 0.99)
-            one = 'legs', t.name, bool(skirt), shape, q == 0, fl, stout, hem if shape == 'coat' else 0, turned
-            now.parts.append((self.once(one, lambda: t.skin(stout * 0.6, keep, flare=fl), cloth), 0.09 if skirt else 0.13, one))
+        now.over = skirt, shape, hem, turned
 
     def b_sleeves(self, m, q, coat, chart='sleeve', grow=1.0, end=None):
         s, n = self.now.coat
@@ -601,6 +613,81 @@ class Wardrobe:
             pillow(m, self.C, 'steel', (0.006, 0.060, 0.045), 0.4, 10, 3, 7, srgb(buckle) / 0.8, b.torso_w(p), at=p + V(-0.002, 0, 0.0225))
 
     # ---- civil.py, finer
+    def c_hair(self, m, q, tint, kind):
+        """Hair as it was worn then: laid in waves from a parting, over the skull it grows on; a knot at the neck, a plait, or cut off below the ears."""
+        now = self.now
+        key = 'hair', now.face, kind
+        now.parts.append((self.once(key, lambda: self.scalp(now.face, kind), tint), 0.10, key))
+        man = faces.man(now.face)
+        k = man.p[self.bodies.f[self.bodies.head]].reshape(-1, 3)
+        back = lambda z: k[(np.abs(k[:, 2] - z) < 0.012) & (np.abs(k[:, 1]) < 0.03), 0].min()
+        m.kind = 'leather'
+        n = 10 if q == 0 else 6
+        if kind == 'bun':
+            z = 1.640 if not now.child else 1.62
+            x = back(z)
+            r = [ring(V(x + 0.010 - 0.046 * math.sin(a), 0, z - 0.004 * math.sin(a)), Y, Z, 0.040 * math.cos(a) + 0.002, 0.034 * math.cos(a) + 0.002, n) for a in np.linspace(0.0, 1.45, 5 if q == 0 else 3)]
+            for i in range(1, len(r) - 1):      # wound round
+                c = r[i].mean(0)
+                r[i] = c + (r[i] - c) * (1 + 0.07 * np.sin(np.arange(n) * 2.1 + i * 2.0))[:, None]
+            loft(m, r, self.C['hair'], tint * 0.95, (HEAD, HEAD, 1), crease=60, close=False)
+            P, F = m.p[-1], m.f[-1] - (m.n - len(m.p[-1]))
+            if (np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) * (P[F].mean(1) - P.mean(0))).sum() < 0:
+                m.f[-1] = m.f[-1][:, ::-1]
+        elif kind == 'plait':
+            x, N = back(1.60), 13 if q == 0 else 5
+            t = np.linspace(0, 1, N)
+            pts = [V(min(x, -0.05) - 0.016 - 0.045 * math.sin(a * 1.6), 0.006 * math.sin(a * 21) * (q == 0), 1.615 - 0.30 * a) for a in t]
+            path(m, pts, [(0.0200 if (i % 2 or q) else 0.0150) * (1 - 0.35 * a) if i < N - 1 else 0.004 for i, a in enumerate(t)], 7 if q == 0 else 4, self.C['hair'], tint, (HEAD, CHEST, 0.5))
+
+    def scalp(self, face, kind):
+        """The skin that hair grows on, raised by the hair's thickness, in waves."""
+        a = faces.man(face)
+        f = self.bodies.f[self.bodies.head]
+        u, inv = np.unique(f, return_inverse=True)
+        p, f, w = a.p[u], inv.reshape(f.shape), a.w[u]
+        N = corners(p, f)
+        x, y, z = p[:, 0], np.abs(p[:, 1]), p[:, 2]
+        line = np.where(x > 0.0, 1.727 - 0.9 * np.clip(0.052 - x, 0, 0.055) * smooth(0.050, 0.064, y), 1.640 - 0.055 * smooth(-0.02, -0.06, x))
+        line = np.where((x > -0.022) & (x < 0.030) & (y > 0.055), np.maximum(line, 1.672 if kind != 'bob' else 1.660), line)
+        d = z - line
+        side = np.arctan2(y, x)                 # 0 before, pi behind
+        part = np.exp(-((p[:, 1] - 0.022) / 0.006) ** 2) * smooth(-0.03, 0.02, x) * smooth(1.70, 1.75, z)
+        thick = 0.0125 + 0.006 * smooth(0.6, 1.6, side)
+        wave = 0.0022 * np.sin((z * 0.8 + side * 0.022) * TAU / 0.026) * smooth(0.010, 0.030, d) * smooth(1.80, 1.76, z)
+        much = np.where(d > 0, -0.002 + (thick + 0.002) * np.sqrt(np.clip(d / 0.030, 0, 1)) + wave - 0.008 * part, -0.004)
+        q = p + N * much[:, None]
+        uv = np.stack([side / math.pi, np.clip((z - 1.58) / 0.24, 0, 1)], 1)
+        t, good, _ = halves(f)
+        good = good & (d[t].max(1) > 0)
+        q, t, W = [q], [t[good]], [w]
+        if kind == 'bob':                       # what hangs below the ears and turns in at its ends
+            n, rows_ = 19, ((1.700, 0.012), (1.670, 0.015), (1.640, 0.016), (1.612, 0.018), (1.588, 0.019), (1.572, 0.012), (1.578, 0.004))
+            ph = np.radians(np.linspace(76, 284, n))
+            skull = p[(z > 1.665) & (z < 1.70)]
+            r0 = np.array([np.percentile(np.hypot(*(skull[np.abs(np.angle(np.exp(1j * (np.arctan2(skull[:, 1], skull[:, 0]) - a)))) < 0.22][:, :2]).T), 90) for a in ph])
+            at_, since = [], len(p)
+            for i, (h, out) in enumerate(rows_):
+                r = r0 * (1 - 0.10 * smooth(1.66, 1.57, h)) + out + 0.0025 * np.sin(np.arange(n) * 1.9 + i) * (i > 1)
+                at_.append(np.stack([np.cos(ph) * r, np.sin(ph) * r, np.full(n, h)], 1))
+                uv = np.concatenate([uv, np.stack([np.abs(np.degrees(ph) - 180) / 110, np.full(n, max(0.02, (h - 1.56) / 0.24))], 1)])
+            q.append(np.concatenate(at_))
+            F = np.array([(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(len(rows_) - 1) for j in range(n - 1)]) + since
+            c = q[1].mean(0)
+            all_ = np.concatenate(q)
+            if ((np.cross(all_[F[:, 2]] - all_[F[:, 0]], all_[F[:, 3]] - all_[F[:, 1]]) * (all_[F].mean(1) - c) * V(1, 1, 0)).sum()) < 0:
+                F = F[:, ::-1]
+            t.append(halves(F)[0])
+            ww = np.zeros((len(q[1]), w.shape[1]))
+            ww[:, HEAD] = 1
+            W.append(ww)
+        q, t, W = np.concatenate(q), np.concatenate(t), np.concatenate(W)
+        u, inv = np.unique(t, return_inverse=True)
+        place = self.C['hair'].at(uv[:, 0], uv[:, 1])
+        W = W[u] * 0
+        W[:, HEAD] = 1
+        return Skin(q[u], inv.reshape(-1, 3), place[t], W, 'leather')
+
     def c_skirt(self, m, q, tint, hem=0.36, flare=0.055, chart='long_skirt'):
         a = self.garments[('skirt_w', chart)]
         s = a.skin(self.now.stout, hem=hem)

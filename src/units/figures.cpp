@@ -22,10 +22,11 @@ uint32_t tintOf(float r, float g, float b, float grey = 0) {     // 1 leaves the
     return q(r) | q(g) << 8 | q(b) << 16 | q(grey * 2) << 24;
 }
 uint32_t shade(uint32_t hash, float by) { float k = 1 + (chance(hash) - 0.5f) * by; return tintOf(k, k, k * (1 + (chance(hashOf(hash, 9)) - 0.5f) * by * 0.5f)); }
-// The cloth of a company comes from one bale, and every man has worn his own.
+// The cloth of a company comes from one works, but not of one day's dye: three lots, one greener, one browner or faded by the sun; and every man has worn his own.
 uint32_t cloth(uint32_t company, uint32_t man) {
-    const float k = (0.93f + 0.14f * chance(hashOf(company, 51))) * (0.96f + 0.08f * chance(man)), warm = (chance(hashOf(company, 52)) - 0.5f) * 0.05f;
-    return tintOf(k * (1 + warm), k, k * (1 - warm));
+    const float k = (0.93f + 0.14f * chance(hashOf(company, 51))) * (0.95f + 0.10f * chance(man)), warm = (chance(hashOf(company, 52)) - 0.5f) * 0.05f, lot = chance(hashOf(man, 53));
+    const float r = lot < 0.5f ? 1.0f : lot < 0.8f ? 1.075f : 0.915f, g = lot < 0.5f ? 1.0f : lot < 0.8f ? 1.025f : 0.945f, b = lot < 0.5f ? 1.0f : lot < 0.8f ? 0.955f : 0.965f;
+    return tintOf(k * (1 + warm) * r, k * g, k * (1 - warm) * b);
 }
 uint32_t coat(uint32_t hash) {                                  // horses: bay, chestnut, black, a few greys
     float r = chance(hash);

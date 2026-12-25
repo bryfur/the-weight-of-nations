@@ -43,7 +43,7 @@ she = lambda age, weight, skin, **more: dict(sex='female', age=age, weight=weigh
 FACES += [she(0.05, 0.40, 0, **{'head/head-oval': 0.6}), she(0.18, 0.45, 0, **{'head/head-round': 0.7, 'nose/nose-scale-vert-decr': 0.4}), she(0.35, 0.50, 1, **{'head/head-square': 0.5, 'cheek/l-cheek-bones-incr': 0.6, 'cheek/r-cheek-bones-incr': 0.6}),
           she(0.42, 0.55, 1, **{'head/head-fat-incr': 0.5, 'nose/nose-volume-incr': 0.6}), she(0.10, 0.32, 0, **{'head/head-invertedtriangular': 0.7, 'nose/nose-greek-incr': 0.5}),
           she(0.85, 0.50, 2, **{'head/head-round': 0.5, 'nose/nose-point-down': 0.6}), she(0.95, 0.32, 2, **{'head/head-oval': 0.8, 'nose/nose-hump-incr': 0.6})]
-FACES += [dict(age=-1, weight=0.45, skin=3, shapes={}), dict(sex='female', age=-1, weight=0.42, skin=3, shapes={}), dict(age=-1, weight=0.40, skin=3, shapes={'head/head-oval': 0.8, 'ears/l-ear-wing-incr': 0.8, 'ears/r-ear-wing-incr': 0.8})]
+FACES += [dict(age=-1, weight=0.45, skin=3, shapes={}), dict(age=-1, weight=0.38, skin=3, shapes={'nose/nose-scale-horiz-decr': 0.5}), dict(age=-1, weight=0.40, skin=3, shapes={'head/head-oval': 0.8, 'ears/l-ear-wing-incr': 0.8, 'ears/r-ear-wing-incr': 0.8})]
 EUROPE, MAGHREB, AFRICA, ASIA, WOMEN, GRANDMOTHERS, CHILDREN = range(12), (12, 13), (14, 15), (16, 17, 18, 19), range(20, 25), (25, 26), (27, 28, 29)
 
 
