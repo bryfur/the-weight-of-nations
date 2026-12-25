@@ -160,9 +160,9 @@ void App::render(float dt, bool text) {
     targets();
     const float w = float(gpu_.target.width), h = float(gpu_.target.height);
     double ex, ey, ez;
-    cam_.ground = terrain_.groundAt(cam_.x, cam_.y) * cam_.exaggeration();
+    cam_.ground = terrain_.groundAt(cam_.x, cam_.y) * cam_.exaggeration() + cam_.lift();
     cam_.eye(ex, ey, ez);
-    double floor = terrain_.groundAt(ex, ey) * cam_.exaggeration() + Camera::kHigh + (Camera::kHigh < 6 ? 0 : cam_.dist * 0.05);      // never inside a hill
+    double floor = terrain_.groundAt(ex, ey) * cam_.exaggeration() + cam_.clear();      // never inside a hill
     if (ez < floor) cam_.ground += floor - ez;
     if (const int day = game_.begins / 1440; day != skyFrom_) weather_->start(1, 14, day), skyFrom_ = day;     // a war of another start has been begun or opened
     if (auto w = game_.war && game_.war->sky ? game_.war->sky : std::shared_ptr<const map::Weather>(weather_); w != sky_) sky_ = std::move(w), game_.weather = sky_.get();
@@ -270,6 +270,7 @@ void App::corner(const app::View& v, float dt) {
 }
 
 void App::zoom(double factor, double sx, double sy) {
+    if (goal_ < 200) factor = std::pow(factor, 0.55 + 0.45 * Camera::ease(std::log(10.0), std::log(200.0), std::log(std::max(goal_, 1.0))));      // among the men in smaller steps, down and up again
     goal_ = std::clamp(goal_ * factor, std::min(goal_, lowest(cam_.x, cam_.y, map::openCharts() > 1)), Camera::highest()), anchorX_ = sx, anchorY_ = sy, game_.look.wanted = false, ++game_.look.hands;
 }
 

@@ -75,7 +75,7 @@ def field_cap(m, q, tint, flap=None):
         U = np.array(U)
         ch = C['cloth'] if q <= 1 else C['plain']
         m.add(P, ch.at(U[:, 0], U[:, 1]), F, flap, w, 60, close=False)
-        m.add(p * V(1, 1, 1) - V(0, 0, 0), ch.at(U[:, 0], U[:, 1]), [k[::-1] for k in F], flap * 0.7, w, 60, close=False)
+        m.add(p * V(0.965, 0.955, 1) + V(0.0003, 0, 0), ch.at(U[:, 0], U[:, 1]), [k[::-1] for k in F], flap * 0.7, w, 60, close=False)
 
 
 def round_cap(m, q, tint):
@@ -211,8 +211,8 @@ def straw_back(m, q, d):
         return
     p = g.Mesh()
     p.kind = 'cloth'
-    n = (16, 9, 6)[q]
-    r = [ring(V(x, 0, z), Y, Z, k, k, n) for x, z, k in ((0.004, 0, 0.205), (0.030, 0, 0.120), (0.034, 0, 0.098), (0.078, 0, 0.074))]
+    n = (16, 9, 5)[q]
+    r = [ring(V(x, 0, z), Y, Z, k, k, n) for x, z, k in ((0.004, 0, 0.205), (0.030, 0, 0.120), (0.034, 0, 0.098), (0.078, 0, 0.074))][:1 if q == 2 else 4]
     loft(p, r, C['canvas'] if q <= 1 else C['plain'], tone('#a8905c'), (CHEST, CHEST, 1), (False, True), tips=(None, V(0.088, 0, 0)), crease=50, close=False)
     f = p.f[-1]
     P = np.concatenate(p.p)
