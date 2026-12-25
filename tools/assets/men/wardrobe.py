@@ -16,7 +16,8 @@ import arms, civil, cuts, dress, faces, paint, tailor
 BRIGHT = 1.5                                    # what a tint of 1 in the file means, for what is lighter than the page: also in shaders/models_light.glsl
 LIMIT = (9950, 2790, 725)                       # triangles of the levels made here
 STOUT = (0.0, 0.006, -0.005, 0.003, 0.009, -0.003)
-REGION = {'north': dict(faces=faces.EUROPE, skins=('fair', 'weathered', 'old')), 'south': dict(faces=faces.EUROPE, skins=('olive', 'southern', 'old'))}
+REGION = {'north': dict(faces=faces.EUROPE, skins=('fair', 'weathered', 'old')), 'south': dict(faces=faces.EUROPE, skins=('olive', 'southern', 'old')),
+          'east': dict(faces=faces.ASIA, skins=('asian', 'asian_old'))}
 old = lambda t: np.asarray(t, float) * 0.8      # a tint of dress.py as the colour it means
 
 

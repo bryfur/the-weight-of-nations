@@ -67,7 +67,9 @@ NATIONS = {
     'British': (('British',), dress.BRITISH, Wardrobe, 'north'),
     'Italian': (('Italian',), dress.ITALIAN, Wardrobe, 'south'),
     'Central': (('Slovak', 'Czech', 'Romanian', 'Hungarian', 'Austrian'), dress.SLOVAK, Patches, 'north'),
-    'Spanish': (('National', 'Republic', 'Requete', 'Militia', 'Moroccan', 'AssaultGuard', 'CivilGuard', 'Spanish'), None, Wardrobe, 'south')}
+    'Spanish': (('National', 'Republic', 'Requete', 'Militia', 'Moroccan', 'AssaultGuard', 'CivilGuard', 'Spanish'), None, Wardrobe, 'south'),
+    'Japanese': (('Japanese',), dress.asia.JAPANESE, Wardrobe, 'east'),
+    'Chinese': (('Chinese',), dress.asia.CHINESE, Wardrobe, 'east')}
 PAGES, ARMIES = {}, {}
 for nation, (names, main, kind, region) in NATIONS.items():
     mine = [n for n in dress.LOOKS if n.startswith(names) and all(hasattr(f, 'how') for f in dress.LOOKS[n])]

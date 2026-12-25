@@ -303,7 +303,7 @@ LOOKS.update(
     SovietRest=[look(SOVIET, None, (), S_CAP), look(SOVIET, None, (s_bottle,), S_CAP, 1), look(dict(SOVIET, belt=None), None, (), S_CAP, 2)],
     SovietWinter=[look(S_WINTER, 'Mosin', S_BELT), look(S_QUILT, 'Mosin', S_BELT, None, 1)])
 LOOKS.update({name: [lambda q, f=f: settle(f(q))] for name, f in g.PROPS.items()})
-import civil, services, early, corps, five, special      # noqa: E402  people without uniform; services; dress of 1936; special troops and all who are not riflemen; Italy, Spain and the crews of tanks
-LOOKS.update({**civil.LOOKS, **services.LOOKS, **early.LOOKS, **corps.LOOKS, **five.LOOKS, **special.LOOKS})
+import civil, services, early, corps, five, special, asia      # noqa: E402  people without uniform; services; dress of 1936; special troops and all who are not riflemen; Italy, Spain and the crews of tanks
+LOOKS.update({**civil.LOOKS, **services.LOOKS, **early.LOOKS, **corps.LOOKS, **five.LOOKS, **special.LOOKS, **asia.LOOKS})
 LANDS5 = {**five.LOOKS, **special.LOOKS}           # a job of their own in men.py
 SIZE = {**civil.SIZE, **services.SIZE}                             # how large the game draws a model, where it is not 1

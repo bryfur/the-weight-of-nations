@@ -486,11 +486,26 @@ signaller	United Kingdom	BritishSignaller BritishWireless
 medic	United Kingdom	BritishEarlyMedic		1939-04-01
 medic	United Kingdom	BritishMedic
 wounded man	Italy	ItalianWounded
+wounded man	Japan	JapaneseWounded
+wounded man	China	ChineseWounded
+wounded man	Communist China	ChineseWounded
 driver in uniform	Italy	ItalianDriver
 bare engineer	Italy	ItalianEngineerBare
+bare engineer	Japan	JapaneseEngineerBare
+bare engineer	China	ChineseEngineerBare
+bare engineer	Communist China	ChineseEngineerBare
 armed engineer	Italy	ItalianEngineer
+armed engineer	Japan	JapaneseEngineer
+armed engineer	China	ChineseEngineer
+armed engineer	Communist China	ChineseEngineer
 signaller	Italy	ItalianSignaller ItalianWireless
+signaller	Japan	JapaneseSignaller JapaneseWireless
+signaller	China	ChineseSignaller ChineseWireless
+signaller	Communist China	ChineseSignaller
 medic	Italy	ItalianMedic
+medic	Japan	JapaneseMedic
+medic	China	ChineseMedic
+medic	Communist China	ChineseMedic
 wounded man	Spain	RepublicWounded		1939-04-01
 wounded man	Spain	NationalWounded	1939-04-01	
 driver in uniform	Spain	RepublicDriver		1939-04-01
@@ -510,6 +525,9 @@ tank crew	France	FrenchTanker
 tank crew	United Kingdom	BritishEarlyTanker		1939-09-01
 tank crew	United Kingdom	BritishTanker
 tank crew	Italy	ItalianTanker
+tank crew	Japan	JapaneseTanker
+tank crew	China	ChineseTanker
+tank crew	Communist China	ChineseTanker
 # Spain's crews: Franco's in the service dress with a black beret (balagan.info after Bueno). For the Republic's NO SOURCE was found: leather jacket, overalls and padded Soviet helmet are a guess.
 tank crew	Spain	SpanishTanker.1 SpanishTanker.2		1939-04-01
 tank crew	Spain	SpanishTanker	1939-04-01	
@@ -530,8 +548,21 @@ bersaglieri unarmed soldier	Italy	ItalianBersagliereBare
 bersaglieri officer	Italy	ItalianBersagliereOfficer
 bersaglieri leader	Italy	ItalianBersagliereLeader
 blackshirt rifleman	Italy	ItalianBlackshirtRifle
+navy rifleman	Japan	JapaneseNavyRifle
+north rifleman	China	ChineseNorthRifle
+province rifleman	China	ChineseProvinceRifle
+guerrilla rifleman	China	ChineseGuerrillaRifle
+guerrilla rifleman	Communist China	ChineseGuerrillaRifle
 blackshirt light gunner	Italy	ItalianBlackshirtLmg
+navy light gunner	Japan	JapaneseNavyLmg
+north light gunner	China	ChineseNorthLmg
+province light gunner	China	ChineseProvinceLmg
 blackshirt unarmed soldier	Italy	ItalianBlackshirtBare
+navy unarmed soldier	Japan	JapaneseNavyBare
+north unarmed soldier	China	ChineseNorthBare
+province unarmed soldier	China	ChineseProvinceBare
+guerrilla unarmed soldier	China	ChineseGuerrillaBare
+guerrilla unarmed soldier	Communist China	ChineseGuerrillaBare
 blackshirt officer	Italy	ItalianBlackshirtOfficer
 blackshirt leader	Italy	ItalianBlackshirtLeader
 african rifleman	Italy	ItalianColonialRifle
@@ -563,8 +594,17 @@ assault guard rifleman	Spain	AssaultGuardRifle
 assault guard unarmed soldier	Spain	AssaultGuardBare
 assault guard officer	Spain	AssaultGuardOfficer
 riding rifleman	France	FrenchRiderRifle
+riding rifleman	Japan	JapaneseRiderRifle
+riding rifleman	China	ChineseRiderRifle
+riding rifleman	Communist China	ChineseRiderRifle
 riding light gunner	France	FrenchRiderLmg
+riding light gunner	Japan	JapaneseRiderLmg
+riding light gunner	China	ChineseRiderLmg
+riding light gunner	Communist China	ChineseRiderLmg
 riding unarmed soldier	France	FrenchRiderBare
+riding unarmed soldier	Japan	JapaneseRiderBare
+riding unarmed soldier	China	ChineseRiderBare
+riding unarmed soldier	Communist China	ChineseRiderBare
 riding horse	France	HorseFrench
 man with an anti-tank rifle	Germany	GermanAtRifle
 man with an anti-tank rifle	Poland	PolishAtRifle
@@ -577,6 +617,9 @@ winter rifleman	Czechoslovakia	CzechWinter
 winter rifleman	France	FrenchWinter
 winter rifleman	United Kingdom	BritishWinter
 winter rifleman	Italy	ItalianWinter
+winter rifleman	Japan	JapaneseWinter
+winter rifleman	China	ChineseWinter
+winter rifleman	Communist China	ChineseWinter
 rifleman	Germany	GermanEarlyRifle		1937-07-01
 rifleman	Germany	GermanEarlyRifle GermanRifle GermanRifle	1937-07-01	1938-10-01
 rifleman	Germany	GermanRifle GermanRifle GermanRifle GermanEarlyRifle.2	1938-10-01	1941-01-01
@@ -590,6 +633,9 @@ rifleman	United Kingdom	BritishRifle
 rifleman	Slovakia	SlovakRifle
 # "Spain" is the Republic until its end on 1 April 1939 and Franco's state after it. From the rising in July 1936 its first defenders were militias; that two in three wore no uniform until the end of the year is assumed.
 rifleman	Italy	ItalianRifle
+rifleman	Japan	JapaneseRifle
+rifleman	China	ChineseRifle
+rifleman	Communist China	ChineseRedRifle
 rifleman	Spain	RepublicRifle		1936-07-20
 rifleman	Spain	MilitiaRifle MilitiaRifle RepublicRifle	1936-07-20	1936-12-01
 rifleman	Spain	RepublicRifle	1936-12-01	1939-04-01
@@ -607,6 +653,9 @@ light gunner	United Kingdom	BritishLmg BritishLmg BritishLmg BritishEarlyBren	19
 light gunner	United Kingdom	BritishLmg
 light gunner	Slovakia	SlovakLmg
 light gunner	Italy	ItalianLmg
+light gunner	Japan	JapaneseLmg
+light gunner	China	ChineseLmg
+light gunner	Communist China	ChineseRedLmg
 light gunner	Spain	RepublicLmg		1936-07-20
 light gunner	Spain	MilitiaLmg MilitiaLmg RepublicLmg	1936-07-20	1936-12-01
 light gunner	Spain	RepublicLmg	1936-12-01	1939-04-01
@@ -623,6 +672,9 @@ unarmed soldier	United Kingdom	BritishBare BritishBare BritishBare BritishEarlyB
 unarmed soldier	United Kingdom	BritishBare
 unarmed soldier	Slovakia	SlovakBare
 unarmed soldier	Italy	ItalianBare
+unarmed soldier	Japan	JapaneseBare
+unarmed soldier	China	ChineseBare
+unarmed soldier	Communist China	ChineseRedBare
 unarmed soldier	Spain	RepublicBare		1936-07-20
 unarmed soldier	Spain	MilitiaBare MilitiaBare RepublicBare	1936-07-20	1936-12-01
 unarmed soldier	Spain	RepublicBare	1936-12-01	1939-04-01
@@ -630,6 +682,9 @@ unarmed soldier	Spain	NationalBare	1939-04-01
 officer	Austria	AustrianOfficer
 officer	Czechoslovakia	CzechOfficer
 officer	Italy	ItalianOfficer
+officer	Japan	JapaneseOfficer
+officer	China	ChineseOfficer
+officer	Communist China	ChineseOfficer
 officer	France	FrenchOfficer
 officer	United Kingdom	BritishEarlyOfficer		1939-04-01
 officer	United Kingdom	BritishOfficer
@@ -645,11 +700,17 @@ leader	United Kingdom	BritishLeader
 man at rest	United Kingdom	BritishEarlyRest		1939-04-01
 man at rest	United Kingdom	BritishRest
 leader	Italy	ItalianLeader
+leader	Japan	JapaneseLeader
+leader	China	ChineseLeader
+leader	Communist China	ChineseLeader
 leader	Spain	RepublicLeader		1939-04-01
 leader	Spain	NationalLeader	1939-04-01	
 man at rest	Spain	RepublicRest		1939-04-01
 man at rest	Spain	NationalRest	1939-04-01	
 man at rest	Italy	ItalianRest
+man at rest	Japan	JapaneseRest
+man at rest	China	ChineseRest
+man at rest	Communist China	ChineseRest
 leader	Slovakia	SlovakLeader
 man at rest	Slovakia	SlovakRest
 # Those who work behind the front: src/units/cast.cpp, atWork().
