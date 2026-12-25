@@ -2,7 +2,7 @@
 # The war as Britain: its own books, its own words, and nothing of Germany's. He signs the paper of war, and looks at his books a month later. For ww2 --front --play with WW2_SAVES naming an empty folder.
 wait 1
 click @menu:New_war
-click @choose:GB
+click @list:GB
 click @choose:begin
 expect begins as United Kingdom, 1939
 wait 1

@@ -3,7 +3,7 @@
 # For ww2 --front --play with WW2_SAVES naming an empty folder and WW2_LAST_DAY=1939-09-06, which is that day here. Finding 33.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 expect begins as Germany, 1939
 wait 1

@@ -2,7 +2,7 @@
 # The officers' coup of a path in a war that has begun, and the half that does not follow (docs/civil-war.md): Germany, 20 September 1939. The front page, the map, the page of the other Germany. For ww2 --front --play with WW2_SAVES naming an empty folder.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1.5
 try @read:away

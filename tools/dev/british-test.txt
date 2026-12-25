@@ -2,7 +2,7 @@
 # The first winter as Britain: what he begins comes, and months after an answer of the quiet months a slip lays beside one another what is and what was reckoned.
 wait 1
 click @menu:New_war
-click @choose:GB
+click @list:GB
 click @choose:begin
 wait 1
 try @read:away

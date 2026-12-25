@@ -2,7 +2,7 @@
 # What is set on the four menus holds: a step more, an order, a division, shells laid by, a treaty for coal; the keys E, R, F, F7 and 1 to 4; five days go by, the war is saved and opened again. France, September 1939.
 wait 1
 click @menu:New_war
-click @choose:FR
+click @list:FR
 click @choose:begin
 wait 0.7
 try @read:away

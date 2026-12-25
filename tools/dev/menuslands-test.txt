@@ -3,7 +3,7 @@
 wait 1
 click @menu:New_war
 wait 0.3
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 0.7
 try @read:away
@@ -32,7 +32,7 @@ click @menu:New_war
 wait 0.3
 click @menu:New_war
 wait 0.3
-click @choose:GB
+click @list:GB
 click @choose:begin
 wait 0.7
 try @read:away
@@ -61,7 +61,7 @@ click @menu:New_war
 wait 0.3
 click @menu:New_war
 wait 0.3
-click @choose:IT
+click @list:IT
 click @choose:begin
 wait 0.7
 try @read:away
@@ -90,7 +90,7 @@ click @menu:New_war
 wait 0.3
 click @menu:New_war
 wait 0.3
-click @choose:SU
+click @list:SU
 click @choose:begin
 wait 0.7
 try @read:away
@@ -119,7 +119,7 @@ click @menu:New_war
 wait 0.3
 click @menu:New_war
 wait 0.3
-click @choose:ES
+click @list:ES
 click @choose:begin
 wait 0.7
 try @read:away

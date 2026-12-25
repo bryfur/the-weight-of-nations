@@ -5,7 +5,7 @@ wait 1
 click @menu:New_war
 wait 0.3
 click @menu:Before_the_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 expect begins as Germany, 1936
 wait 0.5
@@ -27,7 +27,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:Before_the_war
-click @choose:FR
+click @list:FR
 click @choose:begin
 expect begins as France, 1936
 wait 0.5
@@ -49,7 +49,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:Before_the_war
-click @choose:GB
+click @list:GB
 click @choose:begin
 expect begins as United Kingdom, 1936
 wait 0.5
@@ -71,7 +71,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:Before_the_war
-click @choose:SU
+click @list:SU
 click @choose:begin
 expect begins as Soviet Union, 1936
 wait 0.5
@@ -93,7 +93,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:Before_the_war
-click @choose:IT
+click @list:IT
 click @choose:begin
 expect begins as Italy, 1936
 wait 0.5
@@ -115,7 +115,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:Before_the_war
-click @choose:ES
+click @list:ES
 wait 0.3
 shot choose2
 key Return
@@ -123,7 +123,7 @@ wait 0.5
 refuse begins as Spain, 1936
 no @choose:begin
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 expect begins as Germany, 1939
 wait 0.5
@@ -135,7 +135,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 expect begins as Germany, 1939
 wait 0.5
@@ -157,7 +157,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:New_war
-click @choose:FR
+click @list:FR
 click @choose:begin
 expect begins as France, 1939
 wait 0.5
@@ -179,7 +179,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:New_war
-click @choose:GB
+click @list:GB
 click @choose:begin
 expect begins as United Kingdom, 1939
 wait 0.5
@@ -201,7 +201,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:New_war
-click @choose:SU
+click @list:SU
 click @choose:begin
 expect begins as Soviet Union, 1939
 wait 0.5
@@ -223,7 +223,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:New_war
-click @choose:IT
+click @list:IT
 click @choose:begin
 expect begins as Italy, 1939
 wait 0.5
@@ -245,7 +245,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:New_war
-click @choose:ES
+click @list:ES
 click @choose:begin
 expect begins as Spain, 1939
 wait 0.5
@@ -267,7 +267,7 @@ wait 0.2
 click @menu:New_war
 wait 0.2
 click @menu:Before_the_war
-click @choose:DE
+click @list:DE
 key Down
 key Right
 shot choose1

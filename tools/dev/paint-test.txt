@@ -3,7 +3,7 @@
 # an arrow with a corner, and a line to hold. For ww2 --front --play with WW2_SAVES naming an empty folder, and tools/dev/drive.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1
 try @read:away

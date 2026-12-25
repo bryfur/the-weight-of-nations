@@ -3,7 +3,7 @@
 # For ww2 --front --play with WW2_SAVES naming an empty folder.
 wait 1
 click @menu:New_war
-click @choose:ES
+click @list:ES
 click @choose:begin
 expect begins as Spain, 1939
 wait 3

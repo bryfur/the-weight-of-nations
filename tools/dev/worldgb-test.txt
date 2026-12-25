@@ -2,7 +2,7 @@
 # The same picture in the war: Britain, some days in. A click on a line of the diary opens the page of whoever it is about.
 wait 1
 click @menu:New_war
-click @choose:GB
+click @list:GB
 click @choose:begin
 expect begins as United Kingdom, 1939
 wait 3

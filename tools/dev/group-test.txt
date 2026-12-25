@@ -3,7 +3,7 @@
 # with a division beside it has its slip and its Start. Findings 97 and 98.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1
 try @read:away

@@ -3,7 +3,7 @@
 # staffs' plans; N does not run past them; the page of his orders; the first army that is there asks what next; new divisions are given to somebody.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1
 try @read:away

@@ -3,7 +3,7 @@
 # divisions go where the staffs want them from now on, with the way back on the page of his orders.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 3
 try @read:away

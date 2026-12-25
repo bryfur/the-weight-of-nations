@@ -2,7 +2,7 @@
 # The slip on which an army asks: the first morning of the war, five armies wait, one after another; then all follow their plans. Germany, September 1939.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1
 try @read:away

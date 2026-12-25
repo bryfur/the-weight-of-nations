@@ -2,7 +2,7 @@
 # An order he has drawn and not sent: when the clock runs it is said at once, with Start beside it; "run on" does not go past it. After the last answer the map goes to where his arrows are.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 3
 try @read:away

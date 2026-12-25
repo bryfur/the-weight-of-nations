@@ -2,7 +2,7 @@
 # The United Kingdom 1939: nothing goes to France without his word. Paris asks, he signs, and his divisions go by ship and stand there under a staff of their own.
 wait 1
 click @menu:New_war
-click @choose:GB
+click @list:GB
 click @choose:begin
 expect begins as .*, 1939
 wait 1

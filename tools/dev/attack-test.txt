@@ -2,7 +2,7 @@
 # France 1939: what an ally's staff says of an attack stands on his page, and he can be asked to attack by a day.
 wait 1
 click @menu:New_war
-click @choose:FR
+click @list:FR
 click @choose:begin
 expect begins as France, 1939
 wait 1
