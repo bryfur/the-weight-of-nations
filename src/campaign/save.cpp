@@ -636,16 +636,16 @@ template <class A> void Campaign::visit(A& a) {
         for (auto& q : grounds) if (q.hq < 0 || size_t(q.hq) >= hqs.size() || q.what >= Going::kGoings) a.ok = false;
     } else grounds.clear();
     // Wars beyond the chart, afield.cpp: only where land has changed hands or an army is in the field. It begins with a 30. Pieces and countries by their names, so that later tables may have more of them.
-    bool far_ = !farHosts.empty() || !farPushes.empty() || !farWords.empty();
+    bool far_ = !farHosts.empty() || !farPushes.empty() || !farWords.empty() || !affray.empty();
     if (farLand) for (size_t k = 0; k < farHolds.size(); ++k) far_ |= farHolds[k] != farLand->pieces[k].first;
     if constexpr (A::reading) {
-        far_ = a.ok && a.p != a.end && *a.p == 30, farHosts.clear(), farPushes.clear(), farWords.clear();
+        far_ = a.ok && a.p != a.end && *a.p == 30, farHosts.clear(), farPushes.clear(), farWords.clear(), affray.clear();
         if (farLand) for (size_t k = 0; k < farHolds.size(); ++k) farHolds[k] = farLand->pieces[k].first;
     }
     if (far_) {
-        uint8_t mark = 30, version = farWords.empty() ? 1 : 2;  // 2: with what governments have said about it
+        uint8_t mark = 30, version = !affray.empty() ? 3 : farWords.empty() ? 1 : 2;      // 2: with what governments have said about it; 3: and fights on borders without a war
         all(mark, version);
-        if (version != 1 && version != 2) a.ok = false;
+        if (version < 1 || version > 3) a.ok = false;
         auto who = [&](uint8_t& n) { std::string s; if constexpr (!A::reading) s = beyondOf(n) ? beyondOf(n)->id : nations[n].name; a.text(s); if constexpr (A::reading) { n = 0; for (size_t i = 1; i < nations.size() && !n; ++i) if (beyondOf(uint8_t(i)) ? beyondOf(uint8_t(i))->id == s : nations[i].name == s && !s.empty()) n = uint8_t(i); } };
         auto where = [&](int16_t& k) { std::string s; if constexpr (!A::reading) s = farLand->pieces[size_t(k)].key; a.text(s); if constexpr (A::reading) { k = -1; if (farLand) for (size_t i = 0; i < farLand->pieces.size() && k < 0; ++i) if (farLand->pieces[i].key == s) k = int16_t(i); } };
         std::vector<std::pair<int16_t, uint8_t>> taken;
@@ -653,7 +653,8 @@ template <class A> void Campaign::visit(A& a) {
         a.list(taken, [&](std::pair<int16_t, uint8_t>& t) { where(t.first), who(t.second); if constexpr (A::reading) if (t.first >= 0 && t.second) farHolds[size_t(t.first)] = t.second; });
         a.list(farHosts, [&](FarHost& h) { who(h.nation), all(h.men, h.calls, h.lost, h.owed, h.band, h.raid, h.took); });
         a.list(farPushes, [&](FarPush& p) { where(p.piece), who(p.by), all(p.town, p.since, p.done); });
-        if (version == 2) a.list(farWords, [&](FarWord& w) { who(w.by), all(w.strikes, w.called, w.oil, w.strikesTo, w.calledTo, w.halts); });
+        if (version >= 3) a.list(affray, [&](Affray& w) { a.text(w.question), who(w.by), who(w.of), all(w.since, w.lost[0], w.lost[1]); });
+        if (version >= 2) a.list(farWords, [&](FarWord& w) { who(w.by), all(w.strikes, w.called, w.oil, w.strikesTo, w.calledTo, w.halts); });
         if constexpr (A::reading) std::erase_if(farHosts, [](auto& h) { return !h.nation || h.men < 0; }), std::erase_if(farPushes, [](auto& p) { return !p.by || p.piece < 0; }), std::erase_if(farWords, [](auto& w) { return !w.by; });
     }
     // What stands on the map since a letter was answered: masts, works, yards. Only if there are any. It begins with a 31.
@@ -676,6 +677,25 @@ template <class A> void Campaign::visit(A& a) {
             if (!o.from || o.from >= kNations || !o.to || o.to >= kNations || o.pieces < 0 || o.month < 1 || o.price < 0) a.ok = false;
         });
     }
+    // How far his armies went into a neighbour's land, inward.cpp: only once he has been asked. It begins with a 33.
+    bool called_ = inward.since > 0;
+    if constexpr (A::reading) called_ = a.ok && a.p != a.end && *a.p == 33, inward = {};
+    if (called_) {
+        uint8_t mark = 33;
+        all(mark, inward.host, inward.said, inward.since, inward.until, inward.divisions);
+        a.list(inward.ways, [&](Inward::Way& w) { all(w.course, w.divisions, w.first, w.last, w.foe), a.list(w.hqs, [&](int32_t& h) { a.number(h); if (h < 0 || size_t(h) >= hqs.size()) a.ok = false; }); if (!courses || w.course < 0 || size_t(w.course) >= courses->size()) a.ok = false; });
+        if (!inward.host || inward.host >= kNations) a.ok = false;
+    }
+    // The seas beyond the chart, src/navy/ocean.cpp: only if anybody is under way there. It begins with a 34.
+    bool oceans = sea && sea.ocean;
+    if constexpr (A::reading) oceans = a.ok && a.p != a.end && *a.p == 34, sea.ocean = {};
+    if (oceans) {
+        uint8_t mark = 34, version = 2;
+        all(mark, version);
+        if (version < 1 || version > 2 || !sea) a.ok = false;
+        else sea.visitOcean(a, version);
+    }
+    if constexpr (A::reading) if (a.ok && sea) sea.enlist(), sea.clocks();        // a war from before the navies beyond the chart were counted gets them as they stood on its first day
     // Last of all, and only in a war where the player's armies wait for him: every other war has the bytes, and the hash, it had before this was there.
     bool his = waits;
     if constexpr (A::reading) { his = a.ok && a.p != a.end; if (his && *a.p != 1) a.ok = false; }         // a part nobody here knows, or one out of its turn
@@ -831,7 +851,8 @@ bool Campaign::load(const std::vector<uint8_t>& b) {
     for (auto& s : c.seen_) s.clear();
     for (auto& t : c.threat_) t.clear();
     *this = std::move(c);
-    forts_.clear(), raiseWorks(), rights(), skies_.reset(), monthsSet_ = false, weather(), rebuild(), believe(), outfit();
+    if (awake()) commands(true);
+    forts_.clear(), raiseWorks(), rights(), given(), skies_.reset(), monthsSet_ = false, weather(), rebuild(), believe(), outfit();
     if (cabinets) cabinets.states.renew(view());
     eras();
     if (reports) rims();

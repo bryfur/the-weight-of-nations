@@ -56,7 +56,7 @@ bool parse(const Data& d, const std::string& text, Facts& out, std::string& erro
         auto bad = [&] { error = "nobody knows the fact '" + w + "'"; return false; };
         static const std::map<std::string, Fact::Kind> crises = {{"open", Fact::Open}, {"tried", Fact::Tried}, {"settled", Fact::Settled}, {"held", Fact::Held}, {"fought", Fact::Fought}, {"dropped", Fact::Dropped}};
         static const std::map<std::string, Fact::Kind> sides = {{"war", Fact::AtWar}, {"beaten", Fact::Beaten}, {"losing", Fact::Losing}, {"lost", Fact::Lost}, {"broken", Fact::Broken}, {"word", Fact::Word}, {"level", Fact::Level}, {"short", Fact::Short},
-            {"bread", Fact::Bread}, {"trains", Fact::Trains}, {"petrol", Fact::Petrol}, {"army", Fact::Army}, {"wary", Fact::Wary}, {"stands", Fact::Stands}, {"within", Fact::Inside}, {"anew", Fact::Anew}, {"siege", Fact::Siege}};
+            {"bread", Fact::Bread}, {"trains", Fact::Trains}, {"petrol", Fact::Petrol}, {"army", Fact::Army}, {"wary", Fact::Wary}, {"stands", Fact::Stands}, {"within", Fact::Inside}, {"anew", Fact::Anew}, {"siege", Fact::Siege}, {"exile", Fact::Exile}};
         if (word.empty()) {
             if (const int r = d.row(of); r >= 0) f.kind = Fact::Done, f.a = int16_t(r);
             else if (const int o = d.offer(of); o >= 0) f.kind = Fact::Chosen, f.a = int16_t(o);
@@ -289,8 +289,17 @@ bool grounds(Data& d, const Table& t, std::string& error) {
 bool leaders(Data& d, const Table& t, std::string& error) {
     auto fail = [&](size_t row, const std::string& what) { error = t.where(row) + what; return false; };
     for (size_t i = 0; i < t.rows.size(); ++i) {
-        Data::Leader l{d.power(t.at(i, "power")), 0, INT32_MAX, t.at(i, "who")};
-        if (l.power < 0 || (!t.at(i, "from").empty() && !calendar::read(t.at(i, "from").c_str(), l.from)) || (!t.at(i, "until").empty() && !calendar::read(t.at(i, "until").c_str(), l.until))) return fail(i, "power or dates");
+        Data::Leader l{t.at(i, "power") == "*" ? -1 : d.power(t.at(i, "power")), 0, INT32_MAX, t.at(i, "who")};
+        if ((l.power < 0 && t.at(i, "power") != "*") || (!t.at(i, "from").empty() && !calendar::read(t.at(i, "from").c_str(), l.from)) || (!t.at(i, "until").empty() && !calendar::read(t.at(i, "until").c_str(), l.until))) return fail(i, "power or dates");
+        if (!t.at(i, "needs").empty()) {
+            std::string why;
+            if (l.power >= 0 && !parse(d, t.at(i, "needs"), l.needs, why)) return fail(i, why);
+            const std::string chance = t.at(i, "chance"), days = t.at(i, "days");
+            if (!chance.empty()) l.chance = std::atoi(chance.c_str());
+            if (!days.empty() && std::sscanf(days.c_str(), "%d-%d", &l.least, &l.most) != 2) return fail(i, "days: 4-12");
+            if (l.chance < 1 || l.chance > 100 || l.least < 0 || l.most < l.least) return fail(i, "chance or days");
+            l.told = t.at(i, "told");
+        }
         d.leaders.push_back(l);
     }
     return true;
@@ -515,7 +524,7 @@ bool read(const std::string& folder, const std::string& start, Data& d, std::str
         if (!armies.read(folder + "/../oob/decisions.tsv", error)) return false;
         for (size_t i = 0; i < armies.rows.size(); ++i) if (const int p = d.power(armies.at(i, "power")); p >= 0) {
             Row r;
-            r.id = armies.at(i, "id"), r.text = armies.at(i, "what"), r.power = p, r.aim = armies.at(i, "power") == "DE" ? -900 : 35, r.desk = armies.at(i, "power") == "DE" ? 0 : 10, r.army = true;
+            r.id = armies.at(i, "id"), r.text = armies.at(i, "what"), r.power = p, r.aim = armies.at(i, "power") == "DE" ? -900 : 35, r.desk = armies.at(i, "power") == "DE" ? 0 : 10, r.army = true, r.hushed = armies.at(i, "heard") == "own";
             if (d.row(r.id) >= 0 || !month(armies.at(i, "month"), r.month)) { error = armies.where(i) + "month, or an id that is there twice"; return false; }
             d.acts.push_back(r);
             if (start >= "1939") if (const int day = calendar::dayOf(calendar::dateOfMonth(r.month)); r.month <= calendar::monthOf(calendar::dayOf(1939, 9, 1))) d.done.push_back({r.id, day});

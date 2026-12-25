@@ -64,6 +64,7 @@ states::View Campaign::view() const {
         s.day30 = int32_t((soon[n] + listed(n, 30)) * 10 / kDivision);
         for (size_t q = 0; q < k.nation.size(); ++q) if (const uint8_t o = k.nation[q]; o && enemies(n, o) && !a.fallen && !nations[o].fallen) s.foes |= states::bit(q);
         s.beaten = a.fallen || !whole[n];                       // or there is no such country any more: Austria in 1939
+        if (const peace::Exile* e = a.fallen && affairs ? exileOf(n) : nullptr) s.away = e->lawful;
         s.land = int16_t(own[n] ? std::max(lost[n] * 1000 / own[n], taken[n] ? taken[n] * 1000 / whole[n] : 0) : whole[n] ? taken[n] * 1000 / whole[n] : 0);
         // What is gone of all who were ever under arms.
         const int64_t gone = int64_t(a.dead) + a.prisoners + a.interned + a.scattered;
@@ -109,7 +110,7 @@ states::View Campaign::view() const {
         for (auto& r : affairs.data->regimes) if (!seen.has(r.power) && k.states.holds(r.needs)) { seen |= states::bit(r.power); if (!r.asks && k.states.replaced(r.power) < 0) v.silent |= states::bit(r.power); }
         for (auto& u : affairs.data->unions) if (k.states.holds(u.needs)) v.one[u.a] = u.b, v.one[u.b] = u.a;
         int64_t tons[kNations] = {};
-        for (auto& s : sea.ships) if (!s.gone()) tons[s.nation] += s.tons;
+        for (auto& s : sea.ships) if (!s.gone() && s.nation < kFar) tons[s.nation] += s.tons;
         for (size_t p = 0; p < k.nation.size(); ++p) if (const uint8_t n = k.nation[p]; n && tons[n] >= 200000) v.overseas |= states::bit(p);
     }
     // Where the enemy is in the country: what of it he cannot reach within a week or two, and who has come to help.
@@ -174,12 +175,13 @@ void Campaign::govern() {
     Cabinets& k = cabinets;
     const auto& d = *k.data;
     k.states.player = player ? k.power[player] : -1, k.states.books = player && books(player), k.states.tables = bool(affairs);
-    if (awake()) gather();
+    if (awake()) gather(), affrays();
     if (farLand && !asleep) farSettled();
     if (farLand && hour / 24 % 7 == 3) farWar();
     if (affairs) tables(), abroad(), holds(), guardLands(), helpers(), keep(), weariness(), reckoning();
     std::erase_if(acts, [&](const states::Act& a) { return a.day < hour / 24 - 7; });
     states::View v = view();
+    for (auto& a : affray) if (const int q = d.question(a.question); q >= 0 && a.lost[0] + a.lost[1] > 1000) v.bled[q] = int(std::clamp<int64_t>(int64_t(a.lost[0] - a.lost[1]) * 100 / std::max(1, std::max(a.lost[0], a.lost[1])), -100, 100));
     for (int n : at_war_) if (const int p = k.power[size_t(n)]; p >= 0) if (const Prospect q = prospect(uint8_t(n)); q.foe) {
         states::Outlook& o = v.outlook[p];
         o.busy = q.on || std::any_of(resolves.begin(), resolves.end(), [&](const Resolve& r) { return r.nation == n && r.foe == q.foe; });
@@ -192,6 +194,7 @@ void Campaign::govern() {
     }
     const std::vector<states::Act> today = k.states.morning(v);
     if (k.states.dealt()) strays();
+    for (size_t p = 0; p < k.nation.size(); ++p) if (const uint8_t n = k.nation[p]; n && !nations[n].fallen) if (const std::string t = k.states.succession(int(p)); !t.empty()) say(Event::Note, n, seat(n), n == player ? 3 : 1, t);       // leaders.tsv
     for (const states::Act& a : today) {
         acts.push_back(a);
         const uint8_t by = a.by >= 0 ? k.nation[size_t(a.by)] : uint8_t(0), about = a.about >= 0 ? k.nation[size_t(a.about)] : uint8_t(0);
@@ -210,6 +213,7 @@ void Campaign::govern() {
             if (by != player || !a.due) { note(ours ? 2 : 1); break; }
             [[fallthrough]];
         case states::What::Told:                                // what he took up himself: he sees what came of it
+            if (by != player && a.row >= 0 && k.data->acts[size_t(a.row)].hushed) { say(Event::Note, by, -1, 0, a.text, true).other = about; break; }          // Rome read in November 1939 that the Red Army breaks up its tank corps
             if (const std::string more = by == player ? outcome(*this, a.row) : ""; more.empty()) note(2);
             else say(Event::Note, by, -1, 2, a.text + "." + more).other = about;
             break;

@@ -154,7 +154,11 @@ bool Ui::tellStory(app::Game& g, Story s) {
         const uint8_t a = s.key == "war.with_us" || s.key == "war.on_friend" || s.key == "war.others" || s.key == "war.turns" ? who : me, b = s.key == "war.by_us" ? uint8_t(std::max(0, s.whom)) : a == me ? who : whom;
         std::vector<int> seam;
         const Ground& q = *c.ground;
-        for (int cell : q.landCells) if (c.owner[size_t(cell)] == b) for (int d = 0; d < 8; ++d) if (const int n = q.step(cell, d); n >= 0 && c.owner[size_t(n)] == a) { seam.push_back(cell); break; }
+        // Its own land, and that of a friend on which its troops stand: Italy's stood in Albania, and Greece had "no border with us".
+        std::vector<uint8_t> camp(c.nations.size());
+        for (auto& u : c.units) if (u.nation == a && u.inField() && u.cell >= 0 && c.friends(a, c.owner[size_t(u.cell)])) camp[c.owner[size_t(u.cell)]] = 1;
+        auto of = [&](int cell, uint8_t n) { const uint8_t o = c.owner[size_t(cell)]; return o == n || (n == a && o < camp.size() && camp[o]); };
+        for (int cell : q.landCells) if (of(cell, b)) for (int d = 0; d < 8; ++d) if (const int n = q.step(cell, d); n >= 0 && of(n, a)) { seam.push_back(cell); break; }
         if (!seam.empty()) {
             s.facts.insert("border");
             double x = 0, y = 0;
@@ -165,7 +169,7 @@ bool Ui::tellStory(app::Game& g, Story s) {
             if (a == me) {
                 int near = 0, behind = 0;
                 for (auto& u : c.units) if (u.nation == me && !u.gone_() && u.cell >= 0 && c.types[size_t(u.type)].men >= 9000) std::any_of(seam.begin(), seam.end(), [&](int e) { return q.apart(e, u.cell) <= 8; }) ? ++near : ++behind;
-                if (near) both("ours", number(near));
+                if (near) both("ours", number(near) + (near == 1 ? " division stands" : " divisions stand"));
                 if (near) both("behind", number(behind));
                 int seen = 0;
                 for (auto& u : c.sightings(me)) if (!u.brigade && std::find(s.who.begin(), s.who.end(), int(u.nation)) != s.who.end() && u.cell >= 0 && std::any_of(seam.begin(), seam.end(), [&](int e) { return q.apart(e, u.cell) <= 12; })) ++seen;
@@ -195,7 +199,11 @@ bool Ui::tellStory(app::Game& g, Story s) {
         const Nation& us = c.nations[me];
         auto own = [](int64_t n) { return thousands(n < 10000 ? n : (n + 50) / 100 * 100); };        // no staff knows its dead of a month to the last man
         // Of a war within the war only the other side's dead are known by themselves: "the war has cost us 76,900, and the enemy about 3,000", said the paper on the day Amsterdam fell, and meant Poland's too.
-        const bool late = loser != me && since >= 0 && us.warSince >= 0 && since > us.warSince + 20 * 24;
+        // Nor where others did nearly all of it: "it has cost us 830, and the enemy about 190,000", read Moscow of Poland in October 1939.
+        const int64_t mine = us.dead - account_.before.dead;
+        bool others = false;
+        for (size_t i = 1; i < c.nations.size() && i < 64; ++i) others |= int(i) != me && loser < books.size() && (books[loser].foes.has(int(i)) || c.enemies(uint8_t(i), loser)) && c.nations[i].dead > mine * 4;
+        const bool late = loser != me && ((since >= 0 && us.warSince >= 0 && since > us.warSince + 20 * 24) || (others && n.dead > mine * 20));
         if (late) s.facts.insert("late");
         if (!late && us.dead - account_.before.dead > 50) put("ourdead", own(us.dead - account_.before.dead));
         if (us.prisoners - account_.before.prisoners > 50) both("ourtaken", own(us.prisoners - account_.before.prisoners));
@@ -611,6 +619,13 @@ void Ui::storyTry(app::Game& g) {
     if (!friend_) friend_ = other;
     Story s;
     s.key = keys.front(), keys.erase(keys.begin());
+    if (s.key.ends_with("+")) {                                 // "war.on_friend+": one who falls upon three in one night, told one after the other, as it comes
+        s.key.pop_back();
+        for (size_t i = 1; i < c.nations.size() && i < 64; ++i) if (c.nations[i].name == "Germany") foe = int(i);
+        for (const char* name : {"Luxembourg", "Belgium", "Netherlands"}) for (size_t i = 1; i < c.nations.size() && i < 64; ++i) if (c.nations[i].name == name) { Story one = s; one.who = {foe}, one.whom = int(i), one.shows = foe, one.facts = {"attack", "undeclared"}; tellStory(g, std::move(one)); }
+        hush(g);
+        return;
+    }
     const std::string what = s.key.substr(s.key.find('.') + 1);
     const int him = what == "ours" || what == "us" ? me : what == "friend" ? friend_ : what == "others" || what == "free" ? other : foe;
     int seat = -1;

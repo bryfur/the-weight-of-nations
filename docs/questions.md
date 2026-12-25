@@ -103,6 +103,8 @@ A question comes from his own cabinet and has a quarter. A **letter** comes from
 
 **For the years of peace were added** (France, section 7), for every country:
 - before the first letter `post 17-28`: days between two letters, by the seed; without it 8 to 16.
+- `anew:RO`: another government than the old one: after a war within, by a treaty, or because its head is gone over land that he gave away or a war that he lost (`data/states/leaders.tsv`).
+- `exile:PL`: the country is lost and its government fights on from a friend's land. `every exile:PL` below the letters of its own war is for what is written to it there, with a `post` of its own. Letters of peace need `!beaten:PL` as well: whoever is beaten is at war with nobody.
 - `every CONDITIONS` may come again further down and holds for all that follow: `every !war:FR` above, `every war:FR` before the letters of its own war, with a `post` of its own for the time in which it fights.
 - `recall CONDITIONS = SENTENCE`, as often as one likes: a paragraph more while that holds. So a letter of 1938 remembers what one of 1936 was answered, whatever it was.
 - condition `since:neutrality-6`: that act came about six months ago or more. `since:frenchprogramme-5|from:1937-01-10`: that, or by then in a world in which it has not come. `from:` alone stands only for what was in a calendar: an election, an exhibition, a jubilee.
@@ -176,6 +178,8 @@ Each file says before them what is on no paper. For Berlin that is nearly everyt
 **What rests on memory**, 24 December 2026, of the 250 letters to these five: 29 mainly (of the 198 before the war it was 113), 190 in some part, mostly a quarrel or a number whose source names the thing but not that detail. `source` says what is memory and what is ours. Many sources were seen only as extracts of a search; the rows of sources_more.tsv say so.
 
 **One voice.** The first drafts said "one" where English says "people", "they" or nothing. It has been turned out of all five files; new letters should not bring it back.
+
+**A question of one winter that is asked again on one morning.** "Belgium: how far" (France, last quarter of 1939) did nothing until 24 December 2026. Its answer is now what the staff does when Belgium is attacked and the player says nothing. On that morning, an hour after the attack, the paper "Do we march into Belgium?" lies there for a day (`src/campaign/inward.cpp`): stay on the frontier, to the Escaut, to the Dyle, to Breda as well. It names who would go, in how many days, which river covers whom, and how far off the nearest known enemy is; all of it is reckoned that hour. Signed, each army gets its piece of the line as an order of his (`Campaign::direct`). The lines, words and shares are rows of `data/campaign/inward.tsv`; another pair of neighbours needs rows and no code. Only where somebody plays: for the computer the rule was tried and left out ([enemy.md](enemy.md)). Saved as optional part 33, once it has been asked.
 
 ## 8. No empty weeks, 24 December 2026
 
