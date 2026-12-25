@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <set>
+#include <string_view>
 
 // Three places for six things: what covers most is there, what is few is told of, nothing goes to and fro.
 static bool shelf() {
@@ -75,8 +77,12 @@ int main(int argc, char** argv) {
         printf("%s\n", error.c_str());
         return bad || error.find("not there") == std::string::npos;
     }
+    // FILE --only German,Polish: only the models whose names begin so, with their pieces of the shapes and their pages, and no damaged copies; for a pack of its full size, which takes minutes.
+    std::vector<std::string> only;
+    if (argc == 4 && std::string(argv[2]) == "--only") for (std::string_view t = argv[3]; !t.empty(); t.remove_prefix(std::min(t.find(',') + 1 ? t.find(',') + 1 : t.size(), t.size()))) only.emplace_back(t.substr(0, t.find(',')));
+    auto meant = [&](const Pack::Model& m) { return only.empty() || std::ranges::any_of(only, [&](auto& o) { return std::string_view(p.text(m.name)).starts_with(o); }); };
     // Cut short, or with a byte changed: refused or, in a texture, noticed when it is read.
-    {
+    if (only.empty()) {
         FILE* f = fopen(file.c_str(), "rb");
         std::vector<char> all;
         for (char b[65536]; size_t n = fread(b, 1, sizeof b, f);) all.insert(all.end(), b, b + n);
@@ -102,9 +108,20 @@ int main(int argc, char** argv) {
     }
     std::vector<uint16_t> index(p.size(Pack::Indices) / 2);
     std::vector<Pack::Vertex> vertex(p.size(Pack::Vertices) / sizeof(Pack::Vertex));
-    if (!p.shapes(vertex.data(), index.data())) fail("meshes cannot be read");
-    size_t triangles[Pack::kFinest] = {};
+    if (only.empty()) { if (!p.shapes(vertex.data(), index.data())) fail("meshes cannot be read"); }
+    else {
+        std::set<uint32_t> pieces, pages;
+        for (auto& m : p.models) if (meant(m)) for (uint32_t l = 0; l < m.levels; ++l) pieces.insert(p.chunk(p.levels[m.level + l])), pages.insert(p.levels[m.level + l].page);
+        std::vector<uint8_t> b(p.pageBytes());
+        for (uint32_t k : pieces) if (!p.read(Pack::Vertices, k, vertex.data() + p.chunks[k].vertex) || !p.read(Pack::Indices, k, index.data() + p.chunks[k].index)) fail("piece " + std::to_string(k) + " of the shapes cannot be read");
+        for (uint32_t k : pages) if (k >= p.pages || !p.read(Pack::Base, k, b.data()) || !p.read(Pack::Surface, k, b.data())) fail("page " + std::to_string(k) + " cannot be read");
+        printf("%zu pieces of the shapes and %zu pages read\n", pieces.size(), pages.size());
+        if (pieces.empty()) fail("no model is called so");
+    }
+    size_t triangles[Pack::kFinest] = {}, seen = 0;
     for (auto& m : p.models) {
+        if (!meant(m)) continue;
+        ++seen;
         const std::string name = p.text(m.name);
         const uint32_t bones = m.skeleton == 0xffff ? m.parts : p.skeletons[m.skeleton].bones;
         for (uint32_t l = 0; l < m.levels; ++l) {
@@ -146,6 +163,6 @@ int main(int argc, char** argv) {
         else if (m.kind == Pack::Gun && ahead[0] < 0.2f) fail(name + " does not point forward");
         else if (m.kind == Pack::Gun && p.place(p.find(name), "muzzle", {0, 0.3f, 0, 0}, up, nullptr) && up[2] < at[2] - 0.001f) fail(name + ": its muzzle sinks when it should rise");
     }
-    printf("%zu models, %zu, %zu, %zu, %zu and %zu triangles by level, %zu movements, %u texture pages: %s\n", p.models.size(), triangles[0], triangles[1], triangles[2], triangles[3], triangles[4], p.clips.size(), p.pages, bad ? "BAD" : "good");
+    printf("%zu models, %zu, %zu, %zu, %zu and %zu triangles by level, %zu movements, %u texture pages: %s\n", seen, triangles[0], triangles[1], triangles[2], triangles[3], triangles[4], p.clips.size(), p.pages, bad ? "BAD" : "good");
     return bad > 0;
 }
