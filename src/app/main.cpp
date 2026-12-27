@@ -916,7 +916,7 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
-    if (check) return printf("%s\n", o.data.c_str()), !map::intact(o.data, [](const std::string& f, const char* how) { printf("%-20s %s\n", f.c_str(), how), fflush(stdout); });
+    if (check) return printf("%s\n", o.data.c_str()), !map::intact(o.data, "europe.map", [](const std::string& f, const char* how) { printf("%-20s %s\n", f.c_str(), how), fflush(stdout); });
 #ifdef CLICKED
     if (o.shots.empty() && !o.bench && o.play.empty() && !app::askForMap(o.data)) return 1;
 #endif

@@ -37,6 +37,19 @@ int main(int argc, char** argv) {
     std::shared_ptr<const Data> d = peace, d39 = war;
     auto p = [&](const char* id) { return d->power(id); };
     auto q = [&](const char* id) { return d->question(id); };
+    const bool guaranteeOnly = argc > 2 && std::string(argv[2]) == "guarantee";
+    const auto checkGuarantee = [&] {
+        int bound = 0, kept = 0;
+        for (uint64_t s = 1; s <= 200; ++s) {
+            Rough w = world(d, s, 0, 100, p("DE"));
+            const int until = calendar::dayOf(1939, 6, 30);
+            while (w.view.day < until) for (auto& a : w.day()) if (a.what == What::Ask) { const std::string& id = d->acts[size_t(a.row)].id; if (id == "prague" || id == "danzig" || id == "memel") w.states.answer(a.row, Reply::No); }
+            if (w.states.crisis(q("sudetenland")).stage != States::Settled) continue;
+            ++kept, bound += w.states.since("guarantee") >= 0;
+        }
+        check(kept > 60 && bound > 0 && bound * 100 < kept * 25, "an agreement kept and no new claim: a British guarantee to Poland by June 1939, per cent of " + std::to_string(kept), 100.0 * bound / std::max(1, kept));
+    };
+    if (guaranteeOnly) { checkGuarantee(); return failures != 0; }
     {   // Words nobody knows stop the program.
         Facts f;
         check(!parse(*d, "held:rhinland", f, error) && !parse(*d, "war:DE-XX", f, error) && !parse(*d, "chambre", f, error) && !parse(*d, "from:1936-13-01", f, error), "a misspelt fact is refused", 1);
@@ -241,17 +254,7 @@ int main(int argc, char** argv) {
         check(gave > 5 && gone >= gave / 2 && gone <= gave && told == gone && !wrong, "Romania gives up Bessarabia and Transylvania without a fight, worlds: " + std::to_string(gave) + "; the king is gone in " + std::to_string(gone) + ", told " + std::to_string(told), wrong);
     }
     if (quick) return printf("%s\n", failures ? "FAILED" : "all right, the marks over many worlds not looked at"), failures != 0;
-    {   // The leaning dies when the world has gone another way: an agreement kept and no new claim, and Britain does not bind itself to Poland.
-        int bound = 0, kept = 0;
-        for (uint64_t s = 1; s <= 200; ++s) {
-            Rough w = world(d, s, 0, 100, p("DE"));
-            const int until = calendar::dayOf(1939, 6, 30);
-            while (w.view.day < until) for (auto& a : w.day()) if (a.what == What::Ask) { const std::string& id = d->acts[size_t(a.row)].id; if (id == "prague" || id == "danzig" || id == "memel") w.states.answer(a.row, Reply::No); }
-            if (w.states.crisis(q("sudetenland")).stage != States::Settled) continue;
-            ++kept, bound += w.states.since("guarantee") >= 0;
-        }
-        check(kept > 60 && bound * 100 < kept * 25, "an agreement kept and no new claim: a British guarantee to Poland by June 1939, per cent of " + std::to_string(kept), 100.0 * bound / std::max(1, kept));
-    }
+    checkGuarantee();
     {   // His own state's steps in a crisis are the player's: what he orders is done, whatever the Chancellery would do. Before he asks for anything his missions tell him what to expect.
         int seen[3] = {}, wrong = 0, lone = 0;
         for (uint64_t s = 1; s <= 150; ++s) for (const bool force : {false, true}) {

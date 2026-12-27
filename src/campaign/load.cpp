@@ -1,3 +1,4 @@
+#include "arsenal/load.hpp"
 // Fills a Campaign from the text files. Formats: docs/areas.md for data/oob, the head of each file for data/campaign.
 // The files are written by several hands, so this reads what it can, guesses where it must, and says what it guessed.
 #include "campaign.hpp"

@@ -10,7 +10,23 @@ machine that has the same folders. Building the map data is described in [docs/m
 
 `tools/dev/release-web` makes the version for the browser (docs/webgpu.md).
 
+## Engine and save compatibility
+
+CMake fetches the Strategikon revision in the root CMakeLists.txt. For local
+development pass `-DFETCHCONTENT_SOURCE_DIR_STRATEGIKON=/absolute/path`.
+`STRATEGIKON_VERBOSE=1 tools/dev/engine BUILD_DIRECTORY` reports the version
+and prints the path used by standalone utilities. Set `STRATEGIKON_DIR` for an
+explicit override. A missing override fails and revision mismatches warn on stderr.
+
+Native and browser builds record game and engine HEAD, the committed data tree,
+map checksum and start hour in the existing save header. A source archive may
+report unknown revisions. Local uncommitted edits are outside those identifiers.
+
 ## Check
+
+Run `ctest --test-dir BUILD_DIRECTORY --output-on-failure` after a full native
+build. The focused diplomacy check is `out/test_states data/states guarantee`.
+The browser storage checks run with `node tools/webgpu/test-storage.mjs`.
 
     out/maptest ~/ww2-data/europe.map ~/ww2-data/europe.vec     # the map against itself and known places
     out/test_deploy                                             # every company in its place, nobody jumps; needs the map

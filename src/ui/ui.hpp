@@ -7,6 +7,7 @@
 #include "account.hpp"
 #include "stroke.hpp"
 #include "slips.hpp"
+#include "autosave.hpp"
 #include "foresee.hpp"
 #include "quiet.hpp"
 #include "campaign/battlefield.hpp"
@@ -1127,7 +1128,7 @@ private:
     } run_;
     Quiet quiet_;
     std::set<std::string> signed_;                              // what the answers to the questions he had read like as news
-    int savedAt_ = -1;                                          // the hour of the last save by itself while the days go by
+    Autosave autosave_;
     void runDays(app::Game&), everyHour(app::Game&), endDays(app::Game&, const std::string& why, int cell = -1, bool said = false);
     bool stayHand(app::Game&, const SDL_Event&);
     bool daysSlip(Paint&, app::Game&);

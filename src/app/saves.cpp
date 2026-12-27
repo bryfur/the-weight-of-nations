@@ -2,6 +2,8 @@
 #include "campaign/campaign.hpp"
 #include "campaign/savefile.hpp"
 #include "game.hpp"
+#include "map/world.hpp"
+#include "ww2_revisions.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <chrono>
@@ -40,6 +42,9 @@ bool Game::save(const std::string& name, const std::string& line, std::string& e
     std::error_code e;
     fs::create_directories(dir, e);
     savefile::File f;
+    f.head.commit = WW2_REVISION;
+    if (world) f.head.commit += " map=" + std::to_string(world->sum());
+    if (war) f.head.commit += " startHour=" + std::to_string(war->start);
     f.head.minutes = int64_t(minutes()), f.head.line = line;
     f.head.written = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     for (Layer* l : layers) l->save(*this, f);

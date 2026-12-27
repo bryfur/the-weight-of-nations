@@ -735,6 +735,7 @@ void Ui::tag(Paint& p, app::Game& g) {
     std::string a, b;
     uint32_t ink = kInk;
     if (p.v.time - refusedAt_ < 1.8 && !refusal_.empty()) a = refusal_, ink = kRed;
+    else if (!autosave_.warning.empty()) a = autosave_.warning, ink = kRed;
     else if (!hint_.empty()) a = std::exchange(hint_, "");
     else if (aimTag(g, a, b, ink)) {}
     else if (g.hovered >= 0 && !marked(g, g.hovered)) {

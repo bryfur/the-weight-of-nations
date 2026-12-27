@@ -1862,6 +1862,14 @@ public:
     bool night() const { int h = hour % 24; return h < 5 || h >= 20; }
 
 private:
+    // campaign.cpp, in simulation order
+    void prepareHour();
+    void planHour();
+    void deployHour();
+    void resolveHour();
+    void settleHour();
+    void advanceHour();
+
     // split.cpp, levy.cpp
     void rifts(), levies(), militias(), raiseNew(Split& s, int side), ripen(Split& s, int side), crossings(Split& s, int side), flights_(), helped(Split& s), divideShips(const Split& s, const Schism* row), divideAir(Split& s, const Schism* row);
     void renamed(const Split& s);                               // what follows from a split and is in no file

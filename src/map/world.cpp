@@ -10,6 +10,33 @@
 #include <utility>
 
 namespace map {
+namespace ball {
+constexpr double kStretch = 1.0004253945259203;
+constexpr Dir kMid{0.5801407714710233, 0.2111539724996837, 0.7866706332224489};                                      // the chart's middle, 52 N 20 E
+constexpr Dir kEast{-0.3420201433256687, 0.9396926207859084, 0}, kNorth{-0.7392285890281132, -0.2690572027248365, 0.6173729139064907};
+
+const Plane kPlanes[kCharts] = {{kMid, kEast, kNorth, kStretch, 0},
+    {{-0.34754674901367766, 0.8602083894313265, 0.373165893406655}, {-0.9271838545667874, -0.37460659341591207, 0}, {0.1397904041080724, -0.3459933914416413, 0.9277646339444142},     // 22 N 112 E
+     1.0009626789011403, 640000}};
+// Where Europe's chart lies on the ball, degrees: the map as it was first made, and the land south of it once that is there (World::openSouth). shaders/globe.glsl,
+// chartShare(), has the same.
+
+constexpr double kSouth = 20, kSouthWest = -17;
+bool charted(double lon, double lat) { return primary(lon, lat) || (southern && lon > kSouthWest && lon < 60 && lat > kSouth && lat < 72); }
+// Asia's chart is its square, as far as it lies east of Europe's: map::whose(). How far inside a place is, metres; from kFade on nothing of the globe shows through.
+const Coverage coverage{-25, 60, 34, 72, kSouthWest, kSouth, 220000};
+double within(double x, double y, double lon, double lat) {
+    x -= map::east(1);
+    const double t = std::clamp((lat - 33) / 2, 0.0, 1.0), west = 60 + 2 * t * t * (3 - 2 * t);
+    return std::min({x + 4096000, 4096000 - x, y + 3686400, 4505600 - y, (lon < -120 ? 1e9 : lon - west) * 111195 * std::cos(lat * kDeg)});
+}
+// Far enough inside that nothing of the globe shows through.
+bool inner(double lon, double lat) {
+    return lon < 56.7 && lat < 69.95 && ((lon > -21.7 && lat > 36.05) || (southern && lon > kSouthWest + 3.3 && lat > kSouth + 2.05));
+}
+
+}  // namespace ball
+
 const Chart charts[kCharts] = {{"europe", 52, 20, 0}, {"asia", 22, 112, 640000}};           // tools/map/chart.py has the same
 int whose(double lon, double lat) { return chart() ? chart() : openCharts() > 1 && lon >= (lat > 34 ? 62 : 60) ? 1 : 0; }
 bool World::open(const std::string& terrain, const std::string& vectors, std::string& error) {
@@ -76,7 +103,7 @@ bool World::openChart(const std::string& vectors, std::string& error) {
         const auto side = r.get<uint32_t>(), z = r.get<uint32_t>();
         if (!globe || sum != globe->areaSum) return error = name + ".areas was made for another world.globe: tools/map/chart_vectors.py --areas", false;
         area.resize(size_t(side) * side);
-        if (side != ownerSide || r.p + z > r.end || ZSTD_decompress(area.data(), area.size() * 2, r.p, z) != area.size() * 2) return error = name + ".areas is damaged", false;
+        if (side != ownerSide || !r.require(z) || ZSTD_decompress(area.data(), area.size() * 2, r.p, z) != area.size() * 2) return error = name + ".areas is damaged", false;
         r.p += z;
         for (size_t y = 0; y < side; ++y) for (size_t x = 1; x < side; ++x) area[y * side + x] = uint16_t(area[y * side + x] + area[y * side + x - 1]);
         // The countries of this chart: the owners and holders of its areas, numbered from 1 in the order of data/world/countries.tsv.
@@ -103,7 +130,7 @@ bool World::openChart(const std::string& vectors, std::string& error) {
         for (uint32_t m = r.get<uint32_t>(); m-- && r.ok();) {
             auto one = r.get<uint16_t>(), other = r.get<uint16_t>();
             const auto k = r.get<uint32_t>();
-            if (r.p + size_t(k) * 8 > r.end) break;
+            if (!r.require(k, 8)) return error = name + " has incomplete points", false;
             points(r, k, pts);
             if (!one) std::swap(one, other);
             if (one && one < globe->areas.size() && other < globe->areas.size()) addLine(Border, 0, pts, one, other);
@@ -128,7 +155,7 @@ bool World::openChart(const std::string& vectors, std::string& error) {
             const auto from = r.get<int32_t>(), to = r.get<int32_t>();
             const std::string line = r.str();
             const auto k = r.get<uint32_t>();
-            if (r.p + size_t(k) * 8 > r.end) break;
+            if (!r.require(k, 8)) return error = name + " has incomplete points", false;
             points(r, k, pts);
             const bool runs = linesOf >= from && linesOf < to;
             dated(from), dated(to);
@@ -164,7 +191,7 @@ bool World::openChart(const std::string& vectors, std::string& error) {
             const auto from = r.get<int32_t>(), to = r.get<int32_t>();
             f.x0 = r.get<double>() + east(chart), f.y0 = r.get<double>(), f.cell = r.get<double>(), f.w = int(r.get<uint32_t>()), f.h = int(r.get<uint32_t>());
             const auto z = r.get<uint32_t>();
-            if (!r.ok() || r.p + z > r.end || f.w < 2 || f.h < 2 || f.w > 20000 || f.h > 20000) break;
+            if (!r.require(z) || f.w < 2 || f.h < 2 || f.w > 20000 || f.h > 20000) break;
             f.wet.resize(size_t(f.w) * size_t(f.h));
             const bool good = ZSTD_decompress(f.wet.data(), f.wet.size(), r.p, z) == f.wet.size();
             r.p += z, dated(from), dated(to);
@@ -286,7 +313,7 @@ void World::openAreas(const std::string& path, const std::string& table) {
     if (b.size() < 20 || std::memcmp(b.data(), "WW2AREA1", 8) || !t) return;
     Reader r{b.data() + 8, b.data() + b.size()};
     const auto side = r.get<uint32_t>(), z = r.get<uint32_t>();
-    if (side != ownerSide || r.p + z > r.end) { fprintf(stderr, "%s does not fit the borders\n", path.c_str()); return; }
+    if (side != ownerSide || !r.require(z)) { fprintf(stderr, "%s does not fit the borders\n", path.c_str()); return; }
     std::vector<uint8_t> grid(size_t(side) * side);
     if (ZSTD_decompress(grid.data(), grid.size(), r.p, z) != grid.size()) { fprintf(stderr, "%s is damaged\n", path.c_str()); return; }
     r.p += z;
@@ -319,7 +346,7 @@ void World::openAreas(const std::string& path, const std::string& table) {
     for (uint32_t n = r.get<uint32_t>(); n-- && r.ok();) {
         const auto one = r.get<uint8_t>(), other = r.get<uint8_t>();
         const auto m = r.get<uint32_t>();
-        if (r.p + size_t(m) * 8 > r.end || one >= areas.size() || other >= areas.size()) break;
+        if (!r.require(m, 8) || one >= areas.size() || other >= areas.size()) break;
         pts.resize(size_t(m) * 2);
         std::memcpy(pts.data(), r.p, size_t(m) * 8), r.p += size_t(m) * 8;
         addLine(Border, 0, pts, one, other);
@@ -374,7 +401,7 @@ std::vector<int32_t> pointsOf(const std::string& s) {               // "lon lat;
     }
     return out;
 }
-bool southOf(double lon, double lat) { return ball::charted(lon, lat) && !ball::european(lon, lat); }
+bool southOf(double lon, double lat) { return ball::charted(lon, lat) && !ball::primary(lon, lat); }
 
 // Lakes that were filled after 1939: data/world/newer_lakes.tsv. Read once, before the first tile.
 } // namespace
@@ -588,7 +615,7 @@ bool World::readVectors(const std::string& path, std::string& error) {
     }
     ownerSide = r.get<uint32_t>();
     auto z = r.get<uint32_t>();
-    if (!r.ok() || r.p + z > r.end) { error = path + " is cut short"; return false; }
+    if (!r.require(z)) { error = path + " is cut short"; return false; }
     owner.resize(size_t(ownerSide) * ownerSide);
     if (ZSTD_decompress(owner.data(), owner.size(), r.p, z) != owner.size()) { error = path + ": bad ownership grid"; return false; }
     return true;

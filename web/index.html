@@ -23,7 +23,28 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 // The game hears keys and the wheel in its worker, too late to keep the browser from acting on them as well; so that is done here. The
 // browser keeps what is needed to leave, to reload and to look inside: F5, F12, and with Ctrl R, T, N, W, L, J, U, C, V and what goes with Shift.
 const browsers = e => ['F5', 'F12'].includes(e.key) || e.altKey || e.metaKey || (e.ctrlKey && (e.shiftKey || 'rtnwljucv'.includes(e.key.toLowerCase())));
+// Download a completed snapshot only. A write in progress ends in .war.new.
+function exportSave(FS) {
+    const names = FS.readdir('/saves').filter(name => name.endsWith('.war'));
+    const modified = name => Number(FS.stat('/saves/' + name).mtime);
+    names.sort((a, b) => modified(b) - modified(a) || b.localeCompare(a));
+    if (!names.length) return alert('Save a game before exporting it.');
+    const bytes = FS.readFile('/saves/' + names[0]);
+    const link = document.createElement('a');
+    link.download = names[0];
+    link.href = URL.createObjectURL(new Blob([bytes], {type: 'application/octet-stream'}));
+    try { link.click(); } finally { setTimeout(() => URL.revokeObjectURL(link.href), 60000); }
+}
 addEventListener('keydown', e => {
+    if (playing && !stopped && (e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) {
+            try { exportSave(Module.FS); }
+            catch (error) { alert('Could not export the saved war.\n' + error.message); }
+        }
+        return;
+    }
     if (stopped || !playing || browsers(e)) return;
     e.preventDefault();
     if (e.key == 'F11' && !e.repeat) document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
@@ -60,11 +81,19 @@ var Module = {
     onAbort: w => stop('The game has stopped: ' + w),
     preRun: [m => {
         const FS = Module.FS;
-        FS.mkdir('/saves');
-        FS.mount(Module.IDBFS, { autoPersist: true }, '/saves');        // saved wars stay in this browser
-        Module.ENV.WW2_SAVES = '/saves';
+        const failed = error => stop('Saved wars could not be restored. Check browser storage and reload.\n' + (error.message || error));
         Module.addRunDependency('files');
-        FS.syncfs(true, () => files(FS).then(() => Module.removeRunDependency('files'), e => stop('A file could not be loaded.\n' + e.message)));
+        try {
+            FS.mkdir('/saves');
+            FS.mount(Module.IDBFS, { autoPersist: true }, '/saves');
+            Module.ENV.WW2_SAVES = '/saves';
+            FS.syncfs(true, error => {
+                if (error) return failed(error);
+                files(FS).then(() => Module.removeRunDependency('files'), e => stop('A file could not be loaded.\n' + e.message));
+            });
+        } catch (error) {
+            failed(error);
+        }
     }],
 };
 // Say it before 30 MB are loaded, and in words a player can use.

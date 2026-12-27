@@ -37,9 +37,10 @@ FetchContent_Declare(VulkanHeaders GIT_REPOSITORY https://github.com/KhronosGrou
 FetchContent_Declare(volk GIT_REPOSITORY https://github.com/zeux/volk GIT_TAG vulkan-sdk-1.4.370.0 GIT_SHALLOW ON SYSTEM)
 FetchContent_Declare(vma GIT_REPOSITORY https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator GIT_TAG v3.5.0 GIT_SHALLOW ON SYSTEM)
 FetchContent_Declare(stb GIT_REPOSITORY https://github.com/nothings/stb GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7 SYSTEM)
+set(STRATEGIKON_REVISION 8db5c29bd29301353bbda77f040949bc2bcb7b66)
 FetchContent_Declare(strategikon
   GIT_REPOSITORY https://github.com/bryfur/strategikon.git
-  GIT_TAG a8d6edd09ea42777cfeeecca6207d19ee2cb9722)
+  GIT_TAG ${STRATEGIKON_REVISION})
 add_compile_definitions(STRATEGIKON_EPOCH_YEAR=1936)
 if(EMSCRIPTEN)                                  # for a browser: docs/webgpu.md, tools/dev/build-web
   include(web/web.cmake)
@@ -106,6 +107,17 @@ foreach(m ${mains})
   set_target_properties(${p}_program PROPERTIES OUTPUT_NAME ${p})
   target_link_libraries(${p}_program PRIVATE ${AREAS})
   list(APPEND PROGRAMS ${p}_program)
+endforeach()
+
+target_compile_definitions(test_command_program PRIVATE ENGINE_COMMAND_DIR="${strategikon_SOURCE_DIR}/src/command")
+
+enable_testing()
+add_test(NAME guarantee COMMAND test_states_program data/states guarantee)
+set_tests_properties(guarantee PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" TIMEOUT 125)
+# Fast checks without a map or a graphics device.
+foreach(name account arsenal ball bombs campaign command economy join music orders orderwalk pace pack physics research rules sharp shores slips stroke treaty)
+  add_test(NAME ${name} COMMAND test_${name}_program)
+  set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" TIMEOUT 120)
 endforeach()
 
 if(APPLE)

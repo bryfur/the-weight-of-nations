@@ -1,5 +1,5 @@
 // What a drawing comes to, held against the vehicles that were really made so: seconds, no map.   out/test_arsenal
-#include "arsenal/arsenal.hpp"
+#include "arsenal/load.hpp"
 #include "sim/sim.hpp"
 #include <cstdio>
 #include <cstring>

@@ -18,7 +18,7 @@ void Ui::take(app::Game& g, const app::Opening& o) {
     watching_ = {}, lead_ = {}, desks_.clear(), notes_.clear(), drafts_.clear(), known_.clear(), idle_.clear(), selection_.clear(), heard_ = 0;
     for (auto& s : groups_) s.clear();
     battle_ = -2, lastTick_ = -1, arrived_ = -1, want_ = picked_ = landing_ = heardTick_ = -1, extent_ = {}, ids_.clear(), first_.clear(), tableName_.clear(), stood_ = over_ = {}, apart_ = briefed_ = briefing_ = false, brief_ = -1, span_ = 0, spanAt_ = -1, spanSent_ = -1, spans_.clear();
-    wire_.clear(), wireSays_.clear(), callAt_ = {}, backDist_ = 0, onFrom_ = -1, run_ = {}, savedAt_ = -1, signed_.clear(), g.pace.run = 0;
+    wire_.clear(), wireSays_.clear(), callAt_ = {}, backDist_ = 0, onFrom_ = -1, run_ = {}, autosave_ = {}, warned_ = false, signed_.clear(), g.pace.run = 0;
     g.selected.clear(), g.formations.clear(), step_ = pupil_ = lessonWaits_ = -1, clashes_.clear(), seen_.clear(), weighedFor_ = -1;
     warBegin(g);
     countries_ = false, page_ = 0, wroteAt_ = -1, open_.clear(), put_.clear(), westAt_ = westFrom_ = -1, turns_.clear(), forcing_ = -1, g.papers.clear(), g.answers.clear(), attack_ = 0, decided_.clear(), day_ = false;
@@ -97,13 +97,9 @@ std::string Ui::summary(const app::Game& g) const {
     return t.empty() ? s : s + ", " + t;
 }
 bool Ui::autosave(app::Game& g, const std::string& name) {
-    // While the days go by a week lies between two of them, and not a day: writing one takes as long as a quarter of a day of war.
-    if (run_.on && name != "auto-left" && g.war && savedAt_ >= 0 && g.war->hour >= savedAt_ && g.war->hour - savedAt_ < 7 * 24) return true;
-    savedAt_ = g.war ? g.war->hour : -1;
-    std::string error;
-    if (!begun_ || g.folder().empty() || g.save(name, summary(g), error)) return true;
-    refusal_ = "Not saved: " + error, refusedAt_ = -1;
-    return false;
+    if (!begun_ || (g.trace && g.folder().empty())) return true;
+    return autosave_.attempt(g.war ? g.war->hour : -1, run_.on && name != "auto-left",
+        [&](std::string& error) { return g.save(name, summary(g), error); });
 }
 // Before a war is left behind, for another or for good. If it cannot be saved he is told so once, on the menu; who then asks again means it.
 void Ui::toStarts(app::Game& g) {
@@ -123,11 +119,11 @@ void Ui::saveNow(app::Game& g) {
     while (std::filesystem::exists(g.folder() + say("/war-%lld.war", name))) ++name;             // never over an older one
     const bool ok = g.save(say("war-%lld", name), summary(g), error);
     saidSaved_ = ok ? "saved" : error, saved_.clear(), savesTop_ = 0;
-    if (ok) sound::play(sound::Cue::Stamp);
+    if (ok) autosave_.warning.clear(), sound::play(sound::Cue::Stamp);
 }
 bool Ui::parting(app::Game& g) {
     if (autosave(g, "auto-left") || warned_) return warned_ = false, true;
-    warned_ = true, menu_ = Menu, saidSaved_ = refusal_ + ". If you continue, this war is lost.", g.paused = true;
+    warned_ = true, menu_ = Menu, saidSaved_ = autosave_.warning + ". If you continue, this war is lost.", g.paused = true;
     return false;
 }
 bool Ui::leave(app::Game& g) {

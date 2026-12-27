@@ -183,7 +183,18 @@ void Campaign::put(int i, int cell) {
     mark(cell, 1);
 }
 
+// Phase order is part of the simulation. All but advanceHour observe the
+// current hour. A replay crosses midnight only after the accounts close.
 void Campaign::step() {
+    prepareHour();
+    planHour();
+    deployHour();
+    resolveHour();
+    settleHour();
+    advanceHour();
+}
+
+void Campaign::prepareHour() {
     weather(), rebuild(), believe();                                       // all that is not saved is worked out here, for a war read from a file as for one that goes on: raids at four change what is known, and air() at five read what had been believed before them
     if (!handovers.empty() || !guests.empty()) handOver();
     if (hour % 24 == 6) barracks();
@@ -192,13 +203,30 @@ void Campaign::step() {
     if (reports && (hour % 24 == 5 || estimates.empty())) reckon();
     if (reports) watchBorders(), service();
     if (player && hour % 24 == 5) noticed();
+}
+
+void Campaign::planHour() {
     history();
     if (schisms || !splits.empty()) rifts();
     if (!charges.empty() || !bridges.empty()) demolitions();
     if (lab && hour % 24 == 2) study();
     if (hour % 24 == 7 && !exercises.empty()) exercisesDay();
-    if (hour % 24 == 7) supreme(), offensives(), resolved(), assemblies(), generals(), shoresOf(), succour(), comesAway(), coasts(), atSea();
+    if (hour % 24 == 7) {
+        supreme();
+        offensives();
+        resolved();
+        assemblies();
+        generals();
+        shoresOf();
+        succour();
+        comesAway();
+        coasts();
+        atSea();
+    }
     if (hour % 12 == 6) garrisons();
+}
+
+void Campaign::deployHour() {
     arrivals();
     if (hour % 24 == 5) inTheAir();
     if (hour % 24 == 5 || zones_.empty()) air();
@@ -212,6 +240,9 @@ void Campaign::step() {
     if (hour % 24 == 4) allot();
     allies();
     if (player && playerDecides && courses) inwards();
+}
+
+void Campaign::resolveHour() {
     begins();
     respond();
     command();
@@ -222,20 +253,27 @@ void Campaign::step() {
     hold();
     if (waits) tally();
     if (persons) careers();
+}
+
+void Campaign::settleHour() {
     remember();
     spend();
     rest();
     if (hour % 24 == 5) cold();
     if (player && hour % 24 == 7) turns();
     if (waits && hour % 24 == 7) pooled();
-    if (home && hour % 24 == 23) account(home);
-    if (hour % 24 == 23) for (auto& k : lands) account(k);
-    if (hour % 24 == 23) moreBooks();
-    if (!orders.empty() && hour % 24 == 23) deliver();
-    if (hour % 24 == 23) for (int n : at_war_) {
+    if (hour % 24 != 23) return;
+    if (home) account(home);
+    for (auto& k : lands) account(k);
+    moreBooks();
+    if (!orders.empty()) deliver();
+    for (int n : at_war_) {
         const Nation& k = nations[size_t(n)];
         tolls.push_back({hour / 24, uint8_t(n), k.dead, k.prisoners, k.interned, k.scattered, k.tanksLost, k.planesLost});
     }
+}
+
+void Campaign::advanceHour() {
     ++hour;
     if (hour % 24 == 0) raiseWorks();                           // where the day turns, so that a war read from a file at any hour has the same
     sail();

@@ -25,6 +25,7 @@
 | O, Tab | The other battalions' plans: faint, full, none; the papers around the map: on or off |
 | G, Z | Go to what the last call spoke of; back to where one was |
 | N | Run on to the next event. In the field an hour at most. On the map the days go by until something needs you: a month at most, a day while a front of yours moves; any key or click stops them |
+| Ctrl+Shift+S or Command+Shift+S in a browser | Download the newest completed save, including autosaves. Save first to capture the current position. |
 | P, F1, F11 | Country colours, timings, full screen |
 | Ctrl+M; V | All sound off and on; the music alone |
 | Esc | Step back: the tool in hand, a changed plan, the selection, the battle; then the menu, where Q leaves |

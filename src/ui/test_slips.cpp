@@ -1,3 +1,4 @@
+#include "autosave.hpp"
 // Slips on the table (slips.hpp): who stops the clock and who may start it, what outlives what, and what Return signs.
 #include "saying.hpp"
 #include "slips.hpp"
@@ -22,6 +23,15 @@ struct Play {
 };
 
 int main() {
+    {
+        ui::Autosave saves;
+        int calls = 0;
+        auto write = [&](std::string& error) { ++calls; error = "disk full"; return calls != 1; };
+        check(!saves.attempt(100, true, write) && saves.last == -1 && !saves.warning.empty(), "failed saves do not start the weekly interval");
+        check(saves.attempt(124, true, write) && saves.last == 124 && saves.warning.empty(), "the next day retries");
+        check(saves.attempt(148, true, write) && calls == 2, "a successful save suppresses another day");
+        check(saves.attempt(149, false, write) && calls == 3, "leaving always attempts a save");
+    }
     { Play p; p.lay(Group); p.picture(); check(p.paused && p.slips.signs(Group, p.frame), "a slip stops the clock, and Return signs it when it has been seen"); p.slips.close(Group, p.t()); check(!p.paused && p.gone == 1, "dropped, the clock runs on"); }
     { Play p; p.paused = true, p.lay(Group), p.picture(), p.slips.close(Group, p.t()); check(p.paused, "he had stopped it himself: it stays so"); }
     { Play p; p.lay(Group), p.picture(), p.paused = false, p.picture(), p.picture(), p.paused = true, p.picture(), p.slips.close(Group, p.t()); check(p.paused, "205, 293: he lets it run and stops it again, or a war stops it: the slip starts nothing"); }

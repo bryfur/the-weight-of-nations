@@ -37,7 +37,7 @@ award	HU	claim	southslovakia	0		settled:sudetenland		1938-10	50	0		Hungary deman
 prague	DE	claim	prague	0		settled:sudetenland	settled:sudetenland,held:southslovakia	1939-03	25	14		March to Prague	Fitted: 15 March 1939
 ruthenia	HU	claim	ruthenia	0		held:prague		1939-03	60	0		Hungary marches into Carpathian Ruthenia	14 March 1939
 memel	DE	claim	memel	0		held:austria	held:prague	1939-03	12	8		Demand the Memel land	22 March 1939
-guarantee	GB	vouch	PL	20	DE	!war:GB	broken:DE,open:danzig	1939-03	6	0	4	Britain guarantees Poland	31 March 1939, sixteen days after Prague. Bound to no event: it comes out of alarm (the sum adds 1.2 points for each point of it), which a broken signature raises most, and sooner when Poland is being pressed
+guarantee	GB	vouch	PL	20	DE	!war:GB	broken:DE,open:danzig	1939-03	-3	0	4	Britain guarantees Poland	31 March 1939, sixteen days after Prague. Bound to no event: it comes out of alarm (the sum adds 1.2 points for each point of it), which a broken signature raises most, and sooner when Poland is being pressed
 conscription	GB	mark		0		broken:DE	broken:DE,guarantee	1939-04	52	0	7	Britain calls up its young men, for the first time in peace	26 April 1939; the Territorials had been doubled on 29 March
 conscription2	GB	mark		0		war:GB-DE,!conscription		1939-09	75	0	2	Britain calls up its young men	3 September 1939
 guaranteefr	FR	vouch	GB	20		guarantee		1939-03	10	0	4	France and Britain promise to defend each other	Staff talks from 29 March 1939

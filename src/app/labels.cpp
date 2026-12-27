@@ -225,7 +225,7 @@ void Labels::draw(Text& text, const Terrain& terrain, const Camera& cam, float w
         float sx = 0, sy = 0, want = 0, facing = 1;
         const bool same = map::ball::charted(l.lon, l.lat) ? std::any_of(lands_.begin(), lands_.end(), [&](const Land& c) { return c.name == l.text; })
                                                           : l.edge && std::any_of(lands_.begin(), lands_.end(), [&](const Land& c) { return c.name == l.text && c.shown > 0; });
-        bool on = !(chart && (same || (l.kind != L::Sea && map::ball::european(l.lon, l.lat))));      // the chart writes it
+        bool on = !(chart && (same || (l.kind != L::Sea && map::ball::primary(l.lon, l.lat))));      // the chart writes it
         if (l.kind == L::Whole) on &= whole;
         else if (l.kind == L::Held) on &= cam.dist < 1.05e7;
         else if (l.kind == L::Land && !l.group.empty() && whole) for (auto& o : far_) if (o.l.kind == L::Whole && o.l.group == l.group) { on = false; break; }

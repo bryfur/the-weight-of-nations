@@ -1,7 +1,10 @@
-# The game on machines that we do not have: docs/ports.md. Started by hand only:  gh workflow run ports.yml --ref ports -f what=mac
+# The game on machines that we do not have: docs/ports.md. Linux runs on changes. Other platforms are manual.  gh workflow run ports.yml --ref ports -f what=mac
 # No map, no models, no music here: they are not needed and too large.
 name: ports
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
     inputs:
       what:
@@ -15,14 +18,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ports
+  group: ports-${{ github.ref }}-${{ github.event_name }}
 env:
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 400M
 jobs:
   # The war's sums on both kinds of processor. What fails here has nothing to do with a Mac.
   linux:
-    if: inputs.what == 'linux'
+    if: github.event_name != 'workflow_dispatch' || inputs.what == 'linux'
     strategy:
       fail-fast: false
       matrix:
@@ -39,6 +42,8 @@ jobs:
           path: .ccache
           key: ${{ matrix.on }}-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: ${{ matrix.on }}-
+      - name: Browser save initialization
+        run: node tools/webgpu/test-storage.mjs
       - name: Tools
         run: sudo apt-get update -q > /dev/null && sudo apt-get install -qy --no-install-recommends ccache ninja-build glslang-tools libzstd-dev g++-14 > /dev/null; g++-14 --version | head -1; nproc
       - name: Configure
@@ -165,7 +170,7 @@ jobs:
       - name: Nothing of the system's own mathematics
         run: OBJDUMP=$PWD/$MINGW/bin/llvm-objdump tools/dev/same-maths build
       - name: The programs alone
-        run: mkdir programs && cp build/*.exe programs/ && $PWD/$MINGW/bin/llvm-strip programs/*.exe
+        run: mkdir programs && cp build/*.exe programs/ && $PWD/$MINGW/bin/llvm-strip programs/*.exe && cp -r build/_deps/strategikon-src/src/command programs/engine-command
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with:
           name: WW2-windows

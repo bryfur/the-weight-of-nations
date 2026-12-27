@@ -1,5 +1,5 @@
 // Reads data/arsenal/*.tsv: the only part of this library that touches files. A name nobody knows is an error.
-#include "arsenal/arsenal.hpp"
+#include "arsenal/load.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -7,7 +7,6 @@
 #include <fstream>
 
 namespace arsenal {
-const char* const kShipKind[kShipKinds] = {"battleship", "aircraft carrier", "heavy cruiser", "light cruiser", "destroyer", "submarine", "escort"};
 namespace {
 struct Table {
     std::string file;
@@ -42,34 +41,8 @@ bool month(const std::string& s, int& day, int otherwise) {     // YYYY-MM or a 
     if (std::sscanf(s.c_str(), "%d-%d-%d", &y, &m, &d) < 1 || y < 1900 || y > 1950 || m < 1 || m > 12) return false;
     return day = calendar::dayOf(y, m, d), true;
 }
-template <class T> const T* named(const std::vector<T>& v, std::string_view nation, std::string_view id) { for (auto& x : v) if (x.id == id && (x.nation == nation || x.nation == "*")) return &x; return nullptr; }
 template <size_t N> int among(const char* const (&names)[N], const std::string& s) { for (size_t i = 0; i < N; ++i) if (s == names[i]) return int(i); return -1; }
 }  // namespace
-
-const Hull* Data::hull(std::string_view n, std::string_view id) const { return named(hulls, n, id); }
-const Gun* Data::gun(std::string_view n, std::string_view id) const { return named(guns, n, id); }
-const Engine* Data::engine(std::string_view n, std::string_view id) const { return named(engines, n, id); }
-const Frame* Data::frame(std::string_view n, std::string_view id) const { return named(frames, n, id); }
-const AeroEngine* Data::aeroOf(std::string_view n, std::string_view id) const { return named(aero, n, id); }
-const ShipGun* Data::turret(std::string_view n, std::string_view name) const { for (auto& g : turrets) if (g.nation == n && g.name == name) return &g; return nullptr; }
-const NavyFacts& Data::navy(std::string_view n) const { static const NavyFacts none; for (auto& f : navies) if (f.nation == n) return f; return none; }
-int Data::yard(std::string_view id) const { for (size_t i = 0; i < yards.size(); ++i) if (yards[i].id == id) return int(i); return -1; }
-int Data::slips(int y, int size, int day) const {
-    const Yard& q = yards[size_t(y)];
-    if (size < 2) return q.slips[size];
-    int most = q.slips[2];
-    std::vector<std::pair<int, int>> turns;                     // day, one more or one fewer
-    for (auto& l : laid) if (l.yard == q.id && slipOf(l.kind, l.tons) == 2 && l.laid <= day + 180) turns.push_back({l.laid, 1}), turns.push_back({l.launched, -1});
-    std::sort(turns.begin(), turns.end());
-    int n = 0;
-    for (auto& t : turns) if (t.first <= day + 180) most = std::max(most, n += t.second);
-    return most;
-}
-int shipKind(std::string_view k) {
-    for (int i = 0; i < kShipKinds; ++i) if (k == kShipKind[i]) return i;
-    return k == "battlecruiser" ? int(Battleship) : k == "cruiser" || k == "minelaying cruiser" ? int(LightCruiser) : k == "escort carrier" ? int(Carrier) : k == "escort destroyer" || k == "torpedo boat" ? int(Destroyer) : k == "sloop" || k == "corvette" || k == "escort ship" || k == "patrol vessel" ? int(Escort) : -1;
-}
-const PlaneArms* Data::armsOf(std::string_view n, std::string_view id) const { return named(arms, n, id); }
 
 bool load(const std::string& folder, Data& d, std::string& error) {
     d = {};
@@ -83,7 +56,7 @@ bool load(const std::string& folder, Data& d, std::string& error) {
         g.nation = t.at(i, "nation"), g.id = t.at(i, "id"), g.name = t.at(i, "name"), g.needs = t.at(i, "needs"), g.calibre = t.number(i, "calibre"), g.barrel = t.real(i, "barrel");
         g.pierce[0] = t.number(i, "p100"), g.pierce[1] = t.number(i, "p500"), g.pierce[2] = t.number(i, "p1000"), g.shots = t.real(i, "shots"), g.hit = t.real(i, "hit500"), g.soft = t.real(i, "soft"), g.noise = t.real(i, "noise");
         g.range = t.number(i, "range"), g.minutes = t.number(i, "minutes"), g.smoke = t.number(i, "smoke") != 0, g.shell = t.real(i, "shell"), g.velocity = t.number(i, "velocity"), g.ring = t.number(i, "ring"), g.kg = t.number(i, "kg"), g.price = t.number(i, "price");
-        if (!month(t.at(i, "from"), g.from, always) || g.calibre <= 0 || g.range <= 0 || g.kg <= 0 || named(d.guns, g.nation, g.id)) return fail(i, "calibre, range, kg, from, or twice");
+        if (!month(t.at(i, "from"), g.from, always) || g.calibre <= 0 || g.range <= 0 || g.kg <= 0 || d.gun(g.nation, g.id)) return fail(i, "calibre, range, kg, from, or twice");
         d.guns.push_back(std::move(g));
     }
     t = {};

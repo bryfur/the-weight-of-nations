@@ -9,6 +9,7 @@
 #include "fights.hpp"
 #include "deploy.hpp"
 #include "savefile.hpp"
+#include "ww2_revisions.hpp"
 #include "map/world.hpp"
 #include <algorithm>
 #include <atomic>
@@ -470,6 +471,7 @@ int main(int argc, char** argv) {
         }
         if (!save.empty()) {
             savefile::File f;
+            f.head.commit = WW2_REVISION " map=" + std::to_string(world.sum()) + " startHour=" + std::to_string(c.start);
             f.head.minutes = c.hour * 60, f.head.line = dateOf(c.hour / 24), f.parts.push_back({"theatre", c.save()});
             std::string why;
             if (!savefile::write(save, f, why)) return fprintf(stderr, "%s\n", why.c_str()), 1;

@@ -135,7 +135,10 @@ int main(int argc, char** argv) {
     int bad = 0, files = 0;
     const std::filesystem::path root = std::filesystem::path(folder).parent_path().parent_path();
     std::vector<std::filesystem::path> texts{root / "src/campaign/supreme.cpp"};
-    for (const auto& f : {root / "data/command", root / "src/command"}) if (std::filesystem::exists(f)) for (auto& e : std::filesystem::directory_iterator(f)) if (e.path().filename() != "test_command.cpp") texts.push_back(e.path());
+    // A cross-built test carries the audited source beside the executable.
+    auto engine = std::filesystem::path(ENGINE_COMMAND_DIR);
+    if (!std::filesystem::is_directory(engine)) engine = std::filesystem::path(argv[0]).parent_path() / "engine-command";
+    for (const auto& f : {root / "data/command", root / "src/command", engine}) if (std::filesystem::exists(f)) for (auto& e : std::filesystem::directory_iterator(f)) if (e.path().filename() != "test_command.cpp") texts.push_back(e.path());
     for (auto& path : texts) if (std::filesystem::exists(path)) {
         std::ifstream in(path);
         std::stringstream s;

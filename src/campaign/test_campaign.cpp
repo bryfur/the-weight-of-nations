@@ -1,3 +1,4 @@
+#include "calendar.hpp"
 // Checks the campaign's rules on a small invented land, without the map: a day at Mokra, a siege, trains, saving and
 // loading, the hand-over of a sector, and that the same seed gives the same war.
 #include "sim/sim.hpp"
@@ -25,6 +26,14 @@ int median(std::vector<int> v) { std::sort(v.begin(), v.end()); return v[v.size(
 }  // namespace
 
 int main(int, char** argv) {
+    {
+        using namespace calendar;
+        int from = 0, to = 0;
+        check(span("1936-1938", from, to) && to == dayOf(1938, 12, 31), "construction through December", 0);
+        check(span("1937-08 1939-06", from, to) && to == dayOf(1939, 6, 30), "construction through June", 0);
+        check(span("1940-02", from, to) && to == dayOf(1940, 2, 29), "leap year end", 0);
+        check(share(dayOf(1939, 9, 1), from, to) == 0 && share(to - 1, from, to) < 1 && share(to, from, to) == 1, "postwar-start works respect construction dates", 0);
+    }
     {   // One day of Mokra: 4th Panzer Division against the Volhynian Cavalry Brigade in the woods by the railway.
         std::vector<int> men, tanks, lost;
         int held = 0;
@@ -300,7 +309,7 @@ int main(int, char** argv) {
         const std::string path = (std::filesystem::temp_directory_path() / "test_campaign.save").string();
         savefile::Header h;
         check(savefile::write(path, f, why) && savefile::read(path, g, why) && g.parts.size() == 3 && g.parts[0].bytes == f.parts[0].bytes && g.find("economy"), "a file of three parts comes back whole", double(savefile::pack(f).size()));
-        check(savefile::peek(path, h, why) && h.line == f.head.line && h.minutes == 23400 && h.parts.size() == 3, "its header can be read alone", double(h.minutes));
+        check(savefile::peek(path, h, why) && h.commit == f.head.commit && h.line == f.head.line && h.minutes == 23400 && h.parts.size() == 3, "its header can be read alone", double(h.minutes));
         auto b = savefile::pack(f);
         bool caught = true;
         for (size_t i = 0; i < b.size(); i += 1 + b.size() / 211) { auto bad = b; bad[i] ^= 0x10; savefile::File x; caught &= !savefile::unpack(bad, x, why) && x.parts.empty(); }

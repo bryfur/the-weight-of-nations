@@ -201,7 +201,7 @@ std::vector<Globe::Label> Globe::labels(int era) const {
         const size_t i = (size_t(y) * 2 * 4096 + size_t(x) * 2) * 2;
         const auto a = uint16_t(area[i] | area[i + 1] << 8);
         const uint16_t o = a < areas.size() ? named[a] : uint16_t(0);
-        own[size_t(y) * W + size_t(x)] = o, (ball::european((x + 0.5) * 360 / W - 180, (y + 0.5) * 180 / H - 90) ? chart : beyond)[o] = 1;
+        own[size_t(y) * W + size_t(x)] = o, (ball::primary((x + 0.5) * 360 / W - 180, (y + 0.5) * 180 / H - 90) ? chart : beyond)[o] = 1;
     }
     std::vector<float> deep(own.size(), 0);
     const float cell = 20015.0f / H;            // km

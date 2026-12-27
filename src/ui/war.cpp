@@ -1402,6 +1402,7 @@ void Ui::warTag(Paint& p, app::Game& g) {
     std::string a, b;
     uint32_t ink = kInk;
     if (p.v.time - refusedAt_ < 1.8 && !refusal_.empty()) a = refusal_, ink = kRed;
+    else if (!autosave_.warning.empty()) a = autosave_.warning, ink = kRed;
     else if (!hint_.empty()) a = capital(std::exchange(hint_, ""));
     else if (previewUnit_ >= 0 && previewCell_ >= 0) {
         if (!preview_ && oversea_.ok) a = oversea_.title, b = oversea_.words;

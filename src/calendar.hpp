@@ -23,17 +23,21 @@ inline bool span(const std::string& s, int& from, int& to) {
         int m = 0;
         if (i < s.size() && s[i] == '-' && digit(i + 1) && digit(i + 2) && !digit(i + 3)) m = std::atoi(s.c_str() + i + 1), i += 3;
         if (y <= 1800 || y >= 2000) continue;
+        if (m > 12) return false;
         if (!first) first = y, firstMonth = m;
         last = y, lastMonth = m;
     }
     if (!first) return false;
-    from = dayOf(first, firstMonth ? firstMonth : 1, 1), to = dayOf(last, lastMonth ? lastMonth : 12, 28);
+    if (!lastMonth) lastMonth = 12;
+    from = dayOf(first, firstMonth ? firstMonth : 1, 1);
+    to = dayOf(last, lastMonth, daysIn(last, lastMonth));
     return true;
 }
 // How much of it stands on a day, 0 to 1. What the tables call its strength is that of 1 September 1939, though building may have gone on.
 inline float share(int day, int from, int to) {
-    to = to < dayOf(1939, 9, 1) ? to : dayOf(1939, 9, 1);
-    return day >= to ? 1.0f : day < from ? 0.0f : float(day - from + 1) / float(to > from ? to - from : 1);
+    constexpr int reference = dayOf(1939, 9, 1);
+    if (from <= reference && to > reference) to = reference;
+    return day >= to ? 1.0f : day < from ? 0.0f : float(day - from + 1) / float(to - from + 1);
 }
 
 static_assert(dayOf(1939, 9, 1) == 1339 && dateOf(1339).year == 1939 && dateOf(1339).month == 9 && dateOf(1339).day == 1 && monthOf(1339) == 44 && dateOfMonth(44).month == 9);

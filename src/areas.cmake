@@ -45,3 +45,16 @@ set_source_files_properties(${strategikon_SOURCE_DIR}/src/sound/vorbis.cpp PROPE
 set(AREAS sound physics campaign navy peace states command research arsenal nation scenario sim worldmap)
 file(GLOB APP CONFIGURE_DEPENDS src/app/*.cpp src/render/*.cpp src/ui/*.cpp src/units/*.cpp src/sound/sound.cpp src/*/layer/*.cpp)
 list(FILTER APP EXCLUDE REGEX "/main_[^/]*\\.cpp$|/test_[^/]*\\.cpp$")
+
+# Keep the existing save header layout. Both revisions fit in its commit string.
+set(default_engine "${STRATEGIKON_REVISION}")
+if(FETCHCONTENT_SOURCE_DIR_STRATEGIKON)
+  set(default_engine unknown)
+endif()
+set(revisions "${CMAKE_CURRENT_BINARY_DIR}/ww2_revisions.hpp")
+add_custom_target(ww2_revisions
+  COMMAND ${CMAKE_COMMAND} "-DGAME=${CMAKE_CURRENT_SOURCE_DIR}" "-DENGINE=${strategikon_SOURCE_DIR}"
+    "-DDEFAULT_ENGINE=${default_engine}" "-DOUTPUT=${revisions}" -P "${CMAKE_CURRENT_SOURCE_DIR}/src/revisions.cmake"
+  BYPRODUCTS "${revisions}" VERBATIM)
+set_source_files_properties(src/app/saves.cpp src/campaign/main_campaign.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}" OBJECT_DEPENDS "${revisions}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/strategikon-source.txt" "${strategikon_SOURCE_DIR}\n")
