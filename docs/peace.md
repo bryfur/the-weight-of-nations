@@ -41,7 +41,7 @@ Kinds of `States::Deal`, weighed and answered like the others: weapons and goods
 | Where | What |
 |---|---|
 | `src/peace/table.cpp` | the sums (`value`, `needs`), what each would write (`wants`, `first`), what he asks for (`reply`), an exchange (`lay`, `step`, `settle`) |
-| `src/peace/words.cpp` | every sentence on the sheet and across the table |
+| [Strategikon’s `src/peace/words.cpp`](https://github.com/bryfur/strategikon/blob/main/src/peace/words.cpp) | every sentence on the sheet and across the table |
 | `src/peace/hold.cpp`, `after.cpp` | land under foreign troops; what was signed |
 | `src/states/after.cpp` | `ending()`: what a victor is content with, by rule; `agreed()`: what governments keep in mind of a treaty; who chooses whose government; a government that was replaced claims nothing more and commits none of the old one's deeds |
 | `src/campaign/treaty.cpp` | `tableView()` who sits there and how he stands; `openTable layDraft passTable signTable leaveTable`; `enact()`; `keep()` payments, limits, treaties that are broken; `weariness()` talks after eight months |

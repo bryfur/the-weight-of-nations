@@ -18,16 +18,6 @@ Point at(double lon, double lat) { double x, y; map::project(0, lon, lat, x, y);
 std::vector<Point> all(const std::string& s) { std::vector<Point> out; for (auto [x, y] : places(s)) out.push_back(at(x, y)); return out; }
 }  // namespace
 
-int Book::basin(Point p) const {
-    for (size_t k = 0; k < basins.size(); ++k) {
-        const auto& o = basins[k].outline;
-        bool in = false;
-        for (size_t i = 0, j = o.size() - 1; i < o.size(); j = i++) if ((o[i].y > p.y) != (o[j].y > p.y) && p.x < o[i].x + (double(o[j].x) - o[i].x) * (double(p.y) - o[i].y) / (double(o[j].y) - o[i].y)) in = !in;
-        if (in) return int(k);
-    }
-    return -1;
-}
-int Book::port(const std::string& name) const { for (size_t i = 0; i < ports.size(); ++i) if (ports[i].name == name) return int(i); return -1; }
 
 Files findFiles() {
     for (std::string up = ""; up.size() < 16; up += "../") if (std::filesystem::exists(up + "data/navy/classes.tsv")) return {up + "data/navy", up + "data/oob", up + "data/units"};

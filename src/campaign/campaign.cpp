@@ -1,5 +1,5 @@
 // The hour: history, ownership, rest, and the small tools everything else uses.
-#include "campaign.hpp"
+#include "territory.hpp"
 #include "kin.hpp"
 #include <algorithm>
 #include <cctype>
@@ -93,12 +93,7 @@ Event& Campaign::say(Event::What what, uint8_t nation, int cell, int weight, std
 
 // Everything that can be worked out from the saved state.
 void Campaign::rebuild() {
-    const size_t n = ground->size();
-    if (slot_.size() != n) slot_.assign(n, -1), piles_.clear(), used_.clear();
     if (zones_.empty()) zonesWide_ = ground->w / kZone + 1, zonesHigh_ = ground->h / kZone + 1, zones_.assign(size_t(zonesWide_ * zonesHigh_), {});
-    for (int c : used_) slot_[size_t(c)] = -1;
-    used_.clear();
-    for (auto& p : piles_) p.clear();
     if (edge_.empty()) for (int c : ground->landCells) for (int d = 0; d < 8; d += 2)
         if (int o = ground->step(c, d); o >= 0 && ground->land[size_t(o)] && law[size_t(o)] != law[size_t(c)]) edge_.push_back({c, o});
     here_ = kFar;
@@ -120,23 +115,9 @@ void Campaign::rebuild() {
     std::fill(std::begin(against_), std::end(against_), Nations{});
     for (int i : at_war_) if (side_[size_t(i)] >= 0) against_[side_[size_t(i)]] |= nations[size_t(i)].foes;
     threat_.resize(kNations), fear_.resize(kNations), dread_.resize(kNations), seen_.resize(kNations);
-    for (size_t i = 0; i < size_t(here_); ++i) if (nations[i].foes) {
-        threat_[i].assign(n);
-    } else threat_[i].clear(), fear_[i].clear(), dread_[i].clear(), seen_[i].clear();       // at peace again: nobody is feared any more
-    for (size_t i = 0; i < units.size(); ++i) {
-        Unit& u = units[i];
-        if (!u.inField()) continue;
-        int16_t& s = slot_[size_t(u.cell)];
-        if (s < 0) {
-            s = int16_t(used_.size()), used_.push_back(u.cell);
-            if (piles_.size() < used_.size()) piles_.emplace_back();
-        }
-        piles_[size_t(s)].push_back(int(i));
-        for (int o : at_war_) if (nations[u.nation].foes.has(o)) {
-            ++threat_[size_t(o)].at(size_t(u.cell));
-            for (int d = 0; d < 8; ++d) if (int c = ground->step(u.cell, d); c >= 0) ++threat_[size_t(o)].at(size_t(c));
-        }
-    }
+    for (size_t i = 0; i < size_t(here_); ++i) if (!nations[i].foes)
+        threat_[i].clear(), fear_[i].clear(), dread_[i].clear(), seen_[i].clear();
+    PositionIndex{*ground, nations, at_war_, slot_, used_, piles_, threat_}.rebuild(units);
     // An army whose country is being overrun loses heart, and men who slip away home: up to 45 per cent. Invented.
     spirit_.assign(kNations, 1000);
     std::vector<int64_t> all(kNations), gone(kNations);
@@ -159,28 +140,7 @@ void Campaign::rebuild() {
 }
 
 void Campaign::put(int i, int cell) {
-    Unit& u = units[size_t(i)];
-    auto mark = [&](int c, int by) {
-        for (int o : at_war_) if (nations[u.nation].foes.has(o)) {
-            auto& t = threat_[size_t(o)];
-            t.at(size_t(c)) = uint8_t(t[size_t(c)] + by);
-            for (int d = 0; d < 8; ++d) if (int q = ground->step(c, d); q >= 0) t.at(size_t(q)) = uint8_t(t[size_t(q)] + by);
-        }
-    };
-    if (slot_[size_t(u.cell)] >= 0) {
-        auto& p = piles_[size_t(slot_[size_t(u.cell)])];
-        if (auto it = std::find(p.begin(), p.end(), i); it != p.end()) p.erase(it), mark(u.cell, -1);
-    }
-    u.cell = cell >= 0 ? cell : u.cell;
-    if (cell < 0) return;                                       // off the ground: on a train, or no more
-    int16_t& s = slot_[size_t(cell)];
-    if (s < 0) {
-        s = int16_t(used_.size()), used_.push_back(cell);
-        if (piles_.size() < used_.size()) piles_.emplace_back();
-    }
-    auto& p = piles_[size_t(s)];
-    p.insert(std::lower_bound(p.begin(), p.end(), i), i);
-    mark(cell, 1);
+    PositionIndex{*ground, nations, at_war_, slot_, used_, piles_, threat_}.move(i, units[size_t(i)], cell);
 }
 
 // Phase order is part of the simulation. All but advanceHour observe the
@@ -267,10 +227,7 @@ void Campaign::settleHour() {
     for (auto& k : lands) account(k);
     moreBooks();
     if (!orders.empty()) deliver();
-    for (int n : at_war_) {
-        const Nation& k = nations[size_t(n)];
-        tolls.push_back({hour / 24, uint8_t(n), k.dead, k.prisoners, k.interned, k.scattered, k.tanksLost, k.planesLost});
-    }
+    recordLosses(hour / 24, nations, at_war_, tolls);
 }
 
 void Campaign::advanceHour() {
@@ -284,16 +241,8 @@ void Campaign::advanceHour() {
 // ---- Holding ground -------------------------------------------------------------------------------------------
 void Campaign::take(int c, uint8_t n) {
     uint8_t& o = owner[size_t(c)];
-    uint8_t to = n;
-    if (uint8_t h = law[size_t(c)]; h != n && friends(n, h)) to = h;              // set free, not taken
-    else if (h != n) for (int m : at_war_) if (friends(n, uint8_t(m)) && enemies(uint8_t(m), o) && nations[size_t(m)].start > nations[to].start) {
-        bool there = false;                                     // the senior partner keeps it, if he is there to hold it
-        for (int y = -4; y <= 4 && !there; ++y) for (int x = -4; x <= 4 && !there; ++x) {
-            int qx = ground->x(c) + x, qy = ground->y(c) + y;
-            there = qx >= 0 && qy >= 0 && qx < ground->w && qy < ground->h && owner[size_t(qy * ground->w + qx)] == m;
-        }
-        if (there) to = uint8_t(m);
-    }
+    const Territory board{ground->w, ground->h, owner, nations, at_war_};
+    const uint8_t to = board.recipient(c, n, law[size_t(c)]);
     if (o == to) return;
     if (ground->rail[size_t(c)]) track[size_t(c)] = uint8_t(std::min<int>(track[size_t(c)], int(50 * unit(ground->name(c), 3))));       // blown up in leaving
     if (int k = ground->city[size_t(c)]; k >= 0 && ground->cities[size_t(k)].suburb) stock[size_t(k)] = int16_t(stock[size_t(k)] / 4);        // its town falls, not Montegnée
@@ -319,8 +268,7 @@ void Campaign::garrisons() {
         if (!near) continue;
         std::string id = "garrison:" + c.name;
         if (std::any_of(units.begin(), units.end(), [&](const Unit& u) { return u.id == id; })) continue;
-        int type = -1;
-        for (size_t i = 0; i < types.size(); ++i) if (types[i].nation == ours && (type < 0 || (types[i].kind == Type::Fortress && types[size_t(type)].kind != Type::Fortress))) type = int(i);
+        const int type = garrisonType(types, ours);
         if (type < 0) continue;
         Unit u;
         u.id = id, u.name = c.name + " garrison", u.type = int16_t(type), u.nation = ours, u.cell = u.target = c.cell, u.mission = Mission::Hold;
@@ -334,23 +282,9 @@ void Campaign::garrisons() {
 void Campaign::hold() {
     // Under a battle of companies both sides may have men on a square, and its middle wanders. It changes hands when one side has been
     // alone there for some hours, and not each time somebody looks.
-    std::vector<Claim> now;
-    if (companies) for (size_t k = 0; k < used_.size(); ++k) {
-        int who = -1;
-        bool alone = true;
-        for (int i : piles_[k]) if (const Unit& u = units[size_t(i)]; u.state == State::Away) {
-            alone &= who < 0 || !enemies(u.nation, units[size_t(who)].nation);
-            if (who < 0 && enemies(u.nation, owner[size_t(u.cell)])) who = i;
-        }
-        for (int i : piles_[k]) alone &= who < 0 || !enemies(units[size_t(i)].nation, units[size_t(who)].nation);
-        if (who < 0 || !alone) continue;
-        Claim c{units[size_t(who)].cell, units[size_t(who)].nation, 1};
-        for (auto& o : claims) if (o.cell == c.cell && friends(o.nation, c.nation) && o.hours > 0) c.hours = int16_t(o.hours + 1);
-        if (c.hours >= kClaim) take(c.cell, c.nation), c.hours = -kClaim;
-        now.push_back(c);
-    }
-    for (auto& o : claims) if (o.hours < -1 && std::none_of(now.begin(), now.end(), [&](const Claim& c) { return c.cell == o.cell; })) now.push_back({o.cell, o.nation, int16_t(o.hours + 1)});
-    claims = std::move(now);
+    const Territory board{ground->w, ground->h, owner, nations, at_war_};
+    const auto stacks = std::span(piles_).first(companies ? used_.size() : 0);
+    claims = board.occupation(claims, units, stacks, [this](int cell, uint8_t nation) { take(cell, nation); });
     auto fresh = [&](int c) { return std::any_of(claims.begin(), claims.end(), [&](const Claim& k) { return k.cell == c && k.hours < 0; }); };
     // Where a division stands is its own, and the squares around it unless an enemy is as near.
     for (size_t k = 0; k < used_.size(); ++k) for (int i : piles_[k]) {

@@ -12,7 +12,6 @@ namespace {
 std::string fileOf(const std::string& folder, const Data& d, size_t p) { return folder + "/../countries/" + d.powers[p].id + "/letters.txt"; }
 }  // namespace
 
-int Data::letter(const std::string& id) const { for (size_t i = 0; i < matters.size(); ++i) if (matters[i].letter && matters[i].id == id) return int(i); return -1; }
 
 bool lettersNamed(const std::string& folder, Data& d, size_t from, std::string& error) {
     for (size_t p = from; p < d.powers.size(); ++p) {

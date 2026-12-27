@@ -145,12 +145,4 @@ void enroll(const Files& f, int day, const std::function<uint8_t(const std::stri
     out.book = std::move(book);
     out.enlist();
 }
-
-// They join the others behind all that is there: when a war begins, and in one that was saved before they were counted.
-void Navy::enlist() {
-    if (!book || book->afar.ships.empty() || std::any_of(ships.begin(), ships.end(), [&](const Ship& s) { return s.id == book->afar.ships[0].id; })) return;
-    const int first = int(ships.size()), group = int(squadrons.size());
-    for (Ship s : book->afar.ships) { if (s.squadron >= 0) s.squadron += group; ships.push_back(std::move(s)); }
-    for (Squadron q : book->afar.squadrons) { for (int32_t& i : q.ships) i += first; squadrons.push_back(std::move(q)); }
 }
-}  // namespace navy

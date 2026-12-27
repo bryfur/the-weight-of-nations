@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 namespace nation {
+inline constexpr int firstYear = 1900;
+inline constexpr char programmeCause[] = "augustprogramme", mobilisationCause[] = "level:DE-3";
 inline constexpr int baseYear = 1939, baseMonth = 9;
 inline constexpr int earliestCohort = 1880, latestCohort = 1930;
 inline constexpr int oldestDraft = 1900, youngestDraft = 1920;

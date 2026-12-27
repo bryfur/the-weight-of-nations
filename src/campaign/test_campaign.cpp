@@ -311,6 +311,8 @@ int main(int, char** argv) {
         check(savefile::write(path, f, why) && savefile::read(path, g, why) && g.parts.size() == 3 && g.parts[0].bytes == f.parts[0].bytes && g.find("economy"), "a file of three parts comes back whole", double(savefile::pack(f).size()));
         check(savefile::peek(path, h, why) && h.commit == f.head.commit && h.line == f.head.line && h.minutes == 23400 && h.parts.size() == 3, "its header can be read alone", double(h.minutes));
         auto b = savefile::pack(f);
+        constexpr savefile::Signature original{'W', 'W', '2', 'S', 'A', 'V', 'E', '\n'};
+        check(b == savefile::pack(f, original), "default saves retain the original .war format", double(b.size()));
         bool caught = true;
         for (size_t i = 0; i < b.size(); i += 1 + b.size() / 211) { auto bad = b; bad[i] ^= 0x10; savefile::File x; caught &= !savefile::unpack(bad, x, why) && x.parts.empty(); }
         for (size_t n = 0; n < b.size(); n += 1 + b.size() / 53) { savefile::File x; caught &= !savefile::unpack({b.begin(), b.begin() + ptrdiff_t(n)}, x, why); }

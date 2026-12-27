@@ -4,3 +4,5 @@ add_custom_command(OUTPUT ${TABLES}/tables.h COMMAND ${CMAKE_COMMAND} -DOUT=${TA
   DEPENDS data/oob/weapons.tsv data/oob/vehicles.tsv data/oob/company_types.tsv src/sim/tables.cmake VERBATIM)
 target_sources(sim PRIVATE ${TABLES}/tables.h)
 target_include_directories(sim PRIVATE ${TABLES})
+
+target_compile_definitions(sim PRIVATE STRATEGIKON_TABLES="tables.h")

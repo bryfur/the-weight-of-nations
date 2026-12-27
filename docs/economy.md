@@ -72,7 +72,7 @@ From July 1940, half a year on: ammunition 63,000 t a month becomes 88,000, besi
 ## Before the war
 
 `data/nation/1936-01-01/` holds the Germany of that day; files it lacks are the war's. `load(folder, files, error, "1936-01-01")` reads it. A start is one in peace
-when its `start.tsv` has an `exchange`. The plants, people and rules are the same. `src/nation/peace.cpp` adds what bound Germany then, and all of it ends with `mobilise()`:
+when its `start.tsv` has an `exchange`. The plants, people and rules are the same. [Strategikon’s `src/nation/mobilisation.cpp`](https://github.com/bryfur/strategikon/blob/main/src/nation/mobilisation.cpp) adds what bound Germany then, and all of it ends with `mobilise()`:
 
 - **Two purses** (`trade.cpp`). About a tenth of the exports is paid in free currency, which buys anywhere; the rest is goods against goods, land by land (clearing). Seven wants (food, fibres, ore, oil, metals, rubber,
   the rest) each need some of both: `free` in `routes.tsv`, `free_*` in `start.tsv`. The plan's shares divide both purses (page Trade); what one want does not need goes round again. What free currency lacks can in part be had

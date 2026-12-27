@@ -1,10 +1,12 @@
 # The areas of the game as libraries, for the native build (CMakeLists.txt) and the browser's (web/web.cmake) alike: a new one is named here and
 # nowhere else. Set before: ZSTD, the library; OUR_FLAGS, the flags for our own code. After it: AREAS, what a program without a window links; APP, the
 # sources of the game itself but for src/render/vulkan or webgpu.
+target_compile_definitions(strategikon INTERFACE STRATEGIKON_PROFILE="${CMAKE_CURRENT_SOURCE_DIR}/src/setting.hpp")
 file(GLOB MAP CONFIGURE_DEPENDS src/map/*.cpp)
 list(FILTER MAP EXCLUDE REGEX "/main_[^/]*\\.cpp$|/test_[^/]*\\.cpp$|/maptest\\.cpp$")
 add_library(worldmap STATIC ${MAP})
 strategikon_module(worldmap map)
+target_compile_definitions(worldmap PRIVATE STRATEGIKON_WEATHER_PROFILE="map/sky.hpp")
 target_link_libraries(worldmap PUBLIC ${ZSTD})
 target_include_directories(worldmap PUBLIC src)
 target_compile_options(worldmap PRIVATE ${OUR_FLAGS})
@@ -26,10 +28,12 @@ target_link_libraries(scenario PUBLIC sim worldmap)
 area(nation)                                    # an economy: depends on nothing but maths
 target_compile_definitions(nation PUBLIC STRATEGIKON_INDUSTRY_PROFILE="nation/profile.hpp")
 area(navy)                                      # ships and the sea: knows the map and nothing of the war on land
+target_compile_definitions(navy PRIVATE STRATEGIKON_TRADE_PROFILE="navy/routes.hpp")
 target_link_libraries(navy PUBLIC worldmap maths)
 area(states)                                    # governments that decide: depends on nothing
 area(research)                                  # laboratories and doctrine: depends on nothing
 area(arsenal)                                   # what a weapon of one's own can do: takes the terms of a shot from src/sim/duel.hpp and nothing else
+target_compile_definitions(arsenal PRIVATE "STRATEGIKON_COST_PER_HOUR=(290.0/208)")
 area(peace)                                     # how a war ends, and what comes after: docs/peace.md
 target_link_libraries(peace PUBLIC states)
 area(command)

@@ -30,7 +30,11 @@ It is being built, and changes every day. The map data (several gigabytes) is no
 clock, map, route search, combat, economic and diplomatic systems, command
 planner, save primitives, renderer and audio mixer. This repository owns the
 WWII campaigns, historical inputs, policy, content adapters, screens and tools.
-[The area definitions](src/areas.cmake) connect the two.
+[The area definitions](src/areas.cmake) connect the two. The game selects
+its [file formats and map defaults](src/setting.hpp), [economic calendar](src/nation/profile.hpp),
+[weather dataset](src/map/sky.hpp) and [shipping rules](src/navy/routes.hpp).
+The campaign keeps its hourly order and delegates unit positions, territorial
+claims and daily loss reports to [territory.cpp](src/campaign/territory.cpp).
 
 Native and browser builds fetch a pinned engine commit. To edit the engine
 alongside the game, configure CMake with

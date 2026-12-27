@@ -36,7 +36,6 @@ std::string title(const Data& d, const Work& w);                // "150 Panzer I
 std::string unitName(const Data& d, int type, int number);      // "28th Panzer Division"
 std::string unitName(const Data& d, const Work& w);             // the same of a programme, after his own drawing too
 std::string noun(const Data& d, const Work& w);
-inline int patternOf(const Data& d, const Work& w, int day) { return w.amount > 0 && size_t(w.amount) <= d.patterns.size() ? int(w.amount) - 1 : d.coming(w.what, day); }      // of a division
 int kindOf(std::string_view id);                                // "at_gun"; -1
 std::string noun(const Data& d, int type);                      // "Panzer Division"
 std::vector<int> turnsInto(const Data& d, int type, int day);   // types

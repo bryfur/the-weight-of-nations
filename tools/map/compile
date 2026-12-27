@@ -7,6 +7,6 @@ source=tools/map/$1.cpp
 if [[ $1 = water ]]; then source=tools/assets/build/water.cpp; fi
 cd "$(dirname "$(readlink -f "$0")")/../.."
 engine=$(tools/dev/engine)
-g++ -ffp-contract=off -O2 -std=c++20 -Wall -Wextra -DSTRATEGIKON_EPOCH_YEAR=1936 -Isrc -I"$engine/src" -I"$engine/include" \
+g++ -ffp-contract=off -O2 -std=c++20 -Wall -Wextra -DSTRATEGIKON_EPOCH_YEAR=1936 -DSTRATEGIKON_PROFILE='"setting.hpp"' -Isrc -I"$engine/src" -I"$engine/include" \
   "$source" src/map/{world,harbours,streets,city,globe}.cpp \
-  "$engine"/src/map/{terrain,things,parts,plots,bridges,source,less,banks,laid,atlas}.cpp -lzstd -o "$output"
+  "$engine"/src/map/{terrain,things,parts,plots,bridges,source,less,banks,laid,atlas,read,blocks,coast,mend}.cpp -lzstd -o "$output"
