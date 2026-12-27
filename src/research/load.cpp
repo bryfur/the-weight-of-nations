@@ -1,5 +1,5 @@
 // Reads data/research/*.tsv: the only part of this library that touches files. A name nobody knows is an error.
-#include "research.hpp"
+#include "research/research.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>

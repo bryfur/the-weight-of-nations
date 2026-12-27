@@ -246,7 +246,7 @@ int main(int, char** argv) {
         sim::Battle& b = *q->battle;
         int32_t x = 0, y = 0;
         for (auto& h : b.headquarters) if (h.mission == sim::Mission::Attack) x = h.goalX, y = h.goalY;
-        const sim::Side side = a.nations[a.units[size_t(who)].nation].name == "Germany" ? sim::Side::Germany : sim::Side::Poland;
+        const sim::Side side = a.nations[a.units[size_t(who)].nation].name == "Germany" ? sim::Side::First : sim::Side::Second;
         for (size_t i = 0; i < b.companies.size(); ++i) { auto& k = b.companies[i]; if (k.side == side) k.x = x * 10 + int32_t(i % 10) * 500, k.y = y * 10, k.path.clear(); else k.x = 3000, k.y = 3000, k.cohesion = strong ? 1000 : 400, k.path.clear(); if (strong && k.side == side) k.cohesion = 300; if (strong && k.side != side) k.men = int16_t(k.men * 3); }
         b.changed();
         const bool before = a.friends(germany, a.owner[size_t(cell)]);

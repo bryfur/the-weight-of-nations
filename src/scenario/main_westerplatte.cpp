@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
     auto day = [&](int tick) { return (tick - begin) / 1440 + 1; };
     if (where) {
         int men[2] = {};
-        for (auto& c : first.companies) men[c.side == sim::Side::Poland] += c.men;
+        for (auto& c : first.companies) men[c.side == sim::Side::Second] += c.men;
         std::printf("%zu posts and companies; %d Germans, %d Poles\n", first.companies.size(), men[0], men[1]);
         for (auto& c : first.companies) {
             static const char* const covers[] = {"open", "wood", "buildings", "WATER"};
@@ -47,12 +47,12 @@ int main(int argc, char** argv) {
         }
         // The peninsula, a letter to every 32 m: . open, t wood, # buildings, ~ water; P and D the posts and companies.
         int32_t x0 = 1 << 30, y0 = 1 << 30, x1 = 0, y1 = 0;
-        for (auto& c : first.companies) if (c.side == sim::Side::Poland) x0 = std::min(x0, c.x / 320), x1 = std::max(x1, c.x / 320), y0 = std::min(y0, c.y / 320), y1 = std::max(y1, c.y / 320);
+        for (auto& c : first.companies) if (c.side == sim::Side::Second) x0 = std::min(x0, c.x / 320), x1 = std::max(x1, c.x / 320), y0 = std::min(y0, c.y / 320), y1 = std::max(y1, c.y / 320);
         for (int y = y1 + 8; y >= y0 - 22; --y) {
             std::string l;
             for (int x = x0 - 6; x <= x1 + 26; ++x) {
                 char k = ".t#~"[first.ground.cover[first.ground.at(x, y)]];
-                for (auto& c : first.companies) if (c.x / 320 == x && c.y / 320 == y) k = c.side == sim::Side::Poland ? 'P' : 'D';
+                for (auto& c : first.companies) if (c.x / 320 == x && c.y / 320 == y) k = c.side == sim::Side::Second ? 'P' : 'D';
                 l += k;
             }
             std::puts(l.c_str());

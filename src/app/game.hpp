@@ -147,7 +147,7 @@ public:
 
     // Orders from the player. A company sets off after delay() minutes and is then held: its headquarters leaves it alone
     // until release(). False if it cannot obey, or there is no way there.
-    sim::Side player = sim::Side::Germany;                      // on which side of the battles his country and its friends stand: the first is Germany's, whoever he is
+    sim::Side player = sim::Side::First;                      // on which side of the battles his country and its friends stand: the first is Germany's, whoever he is
     bool order(int company, sim::Order o, double mapX, double mapY);
     // Bridges of the battle on the table: engineers go and lay charges, they are fired, the bridge is to stand. false: it cannot be done.
     enum class Demolition { Charge, Fire, Spare, Unspare };

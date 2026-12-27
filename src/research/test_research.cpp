@@ -1,5 +1,5 @@
 // The rules of research and doctrine, in seconds: history without luck is history to the day; with luck it is history on the average; nothing is for nothing; a file goes on as the war did.
-#include "research.hpp"
+#include "research/research.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

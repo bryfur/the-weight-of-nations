@@ -5,7 +5,7 @@
 // place, the make-up of companies, and which German battalion made which attack. Left out: the detachment at Dankow
 // (cyclists and a platoon of tankettes) and machine-gun battalion 7. A proper history
 // (Wilczkowski, "Anatomia boju"; Bielski and Wroblewski on the brigade) should replace the encyclopaedias used here.
-#include "field.hpp"
+#include "mokra.hpp"
 #include <algorithm>
 
 namespace scenario {
@@ -28,7 +28,7 @@ bool mokra(map::World& world, Battle& b, Scene& scene, const Options& opt) {
     for (auto [lat, lon] : {std::pair{50.963, 18.932}, {50.986, 18.938}, {51.022, 18.945}, {51.040, 18.941}, {50.919, 18.923}, {50.905, 18.924}}) f.crossing(lat, lon);
     b.ground.prepare();
     const double viaLat = 50.9630, viaLon = 18.9320;
-    const Side D = Side::Germany, P = Side::Poland;
+    const Side D = Side::First, P = Side::Second;
     b.tick = day + kStart, b.begins = day, b.scene = "mokra";
     b.weather.mist = 900, b.weather.clears = 7 * 60 + 30;         // assumed: mist was common over Poland that dawn, no source for Mokra
     b.weather.windX = 25, b.weather.windY = 5;
@@ -208,14 +208,14 @@ bool mokra(map::World& world, Battle& b, Scene& scene, const Options& opt) {
 void watch(const Battle& b, Result& r) {
     // The viaduct is the headquarters' goal; Izbiska lies 2.5 km up the line.
     for (const Company& c : b.companies)
-        if (c.side == Side::Germany && !c.gone() && c.state != State::Routed && c.x / 10 > railAt(b, c.y / 10) + 120) (c.y / 10 > b.headquarters[0].goalY + 1500 ? r.north : r.crossed) = true;
+        if (c.side == Side::First && !c.gone() && c.state != State::Routed && c.x / 10 > railAt(b, c.y / 10) + 120) (c.y / 10 > b.headquarters[0].goalY + 1500 ? r.north : r.crossed) = true;
 }
 void finish(const Battle& b, Result& r) {
     r.held = true;
     for (const Company& c : b.companies) {
         int lost = c.start - c.men;
-        if (c.side == Side::Poland) r.prisoners += c.captured;
-        if (c.side == Side::Germany) {
+        if (c.side == Side::Second) r.prisoners += c.captured;
+        if (c.side == Side::First) {
             r.germanLost += lost;
             if (types[c.type].branch == Branch::Tank) for (int k = 0; k < kKinds; ++k) r.tanksOut += c.broken[k] + c.wrecked[k], r.tanksWrecked += c.wrecked[k];
             if (!c.gone() && (c.state == State::Ready || c.state == State::Stalled) && c.x / 10 > railAt(b, c.y / 10) + 120) r.held = false, ++r.across;

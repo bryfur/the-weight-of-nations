@@ -8,17 +8,17 @@
 #include <cstdlib>
 #include <filesystem>
 #include <map>
-#include "../render/pack.cpp"
+#include "render/pack.cpp"
 #include "../sound/fire.cpp"
-#include "../sound/raid.cpp"
+#include "sound/raid.cpp"
 #include "cast.cpp"
 #include "eyes.hpp"
 #include "field.cpp"
-#include "land.cpp"
+#include "units/land.cpp"
 #include "looks.cpp"
 #include "models.cpp"
 #include "relics.hpp"
-#include "roads.cpp"
+#include "units/roads.cpp"
 #include "verdict.cpp"
 #include "works.cpp"
 #include <chrono>
@@ -247,7 +247,7 @@ int main() {
         if (!b.beat) for (auto& r : one.raids) if (r.state == sound::Raid::Coming) coming.push_back({r.tick, r.px});
         for (auto& r : one.raids) if (r.state == sound::Raid::Coming && r.tick * 60 < before.seconds()) fail("a raid is still coming when it is over");
         for (auto& f : one.fallen) {
-            const sim::Side other = f.side == sim::Side::Germany ? sim::Side::Poland : sim::Side::Germany;
+            const sim::Side other = f.side == sim::Side::First ? sim::Side::Second : sim::Side::First;
             const bool was = std::binary_search(shown.begin(), shown.end(), f.hash), is = one.shows(f, other);
             if (was && !is) fail("the dead of " + b.companies[size_t(f.company)].name + " vanish again");
             if (!is || was) continue;
@@ -356,7 +356,7 @@ int main() {
     {   // Whoever has dug for days stands in his trench; it runs from man to man without a jump, and the wire lies beyond a grenade's throw.
         size_t men = 0, off = 0, jumps = 0, near = 0, wires = 0;
         for (int type = 0; type < sim::typeCount(); ++type) for (const int dug : {600, 700, 880, 1000}) {
-            const units::Cast& c = units::castOf(type, sim::Side::Germany);
+            const units::Cast& c = units::castOf(type, sim::Side::First);
             const units::Works w = units::worksOf(c, 500, 700, 0.7f, dug, dug >= 950, 1234, {});
             if (dug < units::kLinked && !w.empty()) fail("a trench after an hour");
             if (dug < units::kLinked) continue;
@@ -486,16 +486,16 @@ int main() {
         fight->tick = 5 * 60;
         const int far = fight->visibility();                    // the morning mist
         away->ground = fight->ground, away->tick = fight->tick;
-        away->battalions.push_back({}), away->battalions[0].side = sim::Side::Poland;
+        away->battalions.push_back({}), away->battalions[0].side = sim::Side::Second;
         int ours = 0;
-        while (fight->companies[size_t(ours)].side != sim::Side::Germany) ++ours;
-        for (auto& c : fight->companies) if (&c != &fight->companies[size_t(ours)] && c.side == sim::Side::Germany) c.state = sim::State::Gone;
+        while (fight->companies[size_t(ours)].side != sim::Side::First) ++ours;
+        for (auto& c : fight->companies) if (&c != &fight->companies[size_t(ours)] && c.side == sim::Side::First) c.state = sim::State::Gone;
         const auto& me = fight->companies[size_t(ours)];
         for (int d = 50; d < 4000; d += 50) away->add(sim::types[0].name, "somebody", 0, me.x / 10 + d, me.y / 10, 500, 0);
         for (auto& c : away->companies) c.seen = 1000, c.moving = true;
         const std::vector<units::Eyes::Place> stands{{fight, scene.x, scene.y, true}, {away, scene.x, scene.y, false}};
         units::Eyes eyes;
-        eyes.open(stands, sim::Side::Germany);
+        eyes.open(stands, sim::Side::First);
         int shown = 0, last = 1001, beyond = 0;
         for (size_t i = 0; i < away->companies.size(); ++i) {
             const int k = eyes.sees(stands[1], away->companies[i]);
@@ -506,7 +506,7 @@ int main() {
         if (far > 1500 || !shown || beyond) fail(std::to_string(beyond) + " companies are seen through the mist, " + std::to_string(shown) + " in all");
         for (auto& c : away->companies) if (c.seen = 0; eyes.sees(stands[1], c)) fail("a company is shown whose division nobody has reported");
         for (auto& c : away->companies) c.seen = 1000;
-        fight->companies[size_t(ours)].state = sim::State::Gone, eyes.open(stands, sim::Side::Germany);
+        fight->companies[size_t(ours)].state = sim::State::Gone, eyes.open(stands, sim::Side::First);
         for (auto& c : away->companies) if (eyes.sees(stands[1], c)) { fail("a company is shown that nobody of ours can see"); break; }
         printf("at five in the mist one sees %d m: %d of 79 companies in a row are shown\n", far, shown);
     }

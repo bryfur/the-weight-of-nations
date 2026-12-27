@@ -157,7 +157,7 @@ void Theatre::update(View& v, Game& g) {
     if (fights_ && fights_->busy() && fights_->ready()) still(g);               // also while the clock stands
     if (fights_ && !fights_->busy()) obey(g);
     // On which side of the battles his country stands follows from who is at war with whom, and changes with it.
-    if (const auto side = battlefield::camps(*war_)[player_] ? sim::Side::Poland : sim::Side::Germany; side != g.player) g.player = side, stage_.clear(g);
+    if (const auto side = battlefield::camps(*war_)[player_] ? sim::Side::Second : sim::Side::First; side != g.player) g.player = side, stage_.clear(g);
     lay(g), near(v, g), spans(g), ruins(g);
     if (g.front && !(fights_ && fights_->busy())) chancellery(g);
     sighted(), g.everything = all_;
@@ -319,7 +319,7 @@ void Theatre::enter(Game& g, std::unique_ptr<battlefield::War> w) {
     if (fights_) fights_->threads = hands_;
     if (unfolds && all_of_it_->layout) stage_.init(*g.world, *all_of_it_->layout, g);
     g.war = war_, g.nation = player_ = war_->player, g.start = all_of_it_->start, g.country = all_of_it_->country, g.begins = war_->midnight() * 60;
-    g.player = battlefield::camps(*war_)[player_] ? sim::Side::Poland : sim::Side::Germany;
+    g.player = battlefield::camps(*war_)[player_] ? sim::Side::Second : sim::Side::First;
     g.word.clear();
     takenOn_ = -1, version_ = seenHour_ = -1, desk_ = ~0ull, seen_.clear(), told_.clear(), memory_.clear(), names_.clear(), opened_.clear(), shown_.clear(), asked_ = false, borders_.forget();
     if (!spans_.empty() && g.world) g.world->setBridgeStates(spans_ = {});

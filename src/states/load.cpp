@@ -1,7 +1,7 @@
 // Reads data/states/*.tsv: the only part of this library that touches files. A name or a fact nobody knows stops the program: it would be a
 // condition that is never met, and nobody would notice.
-#include "states.hpp"
-#include "table.hpp"
+#include "states/states.hpp"
+#include "states/table.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>

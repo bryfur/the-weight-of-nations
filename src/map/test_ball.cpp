@@ -1,5 +1,5 @@
 // The ball and the chart agree with map::project, and the camera's picking finds back what it shows, flat, bent and round. A few milliseconds.
-#include "world.hpp"
+#include "map/world.hpp"
 #include "render/view.hpp"
 #include <cstdio>
 #include <cstdlib>

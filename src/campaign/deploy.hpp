@@ -219,7 +219,7 @@ struct Train { int number = 0; std::shared_ptr<const Way> line; double before = 
 std::vector<Train> trains(Chart& chart, const campaign::Ground& ground, const campaign::Unit& u, int minute);
 
 // ---- Into a battle -------------------------------------------------------------------------------------------
-struct Aim { bool attacks = false; double x = 0, y = 0; sim::Side side = sim::Side::Germany; };        // map metres: the foe, or the goal
+struct Aim { bool attacks = false; double x = 0, y = 0; sim::Side side = sim::Side::First; };        // map metres: the foe, or the goal
 // Gives a company at `at` that has dug in there the works of concrete and the wire that are there: for a battle, and for those one only sees.
 void behindWalls(sim::Company& m, const Roll& r, bool fortress, const Group& o, Point at);
 

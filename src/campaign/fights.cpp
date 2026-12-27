@@ -67,29 +67,14 @@ std::vector<uint8_t> camps(const Campaign& c) {
 // ---- Time -----------------------------------------------------------------------------------------------------
 void Fights::reach(int seconds, int threads) {
     // The slowest first, so that nobody waits for one that was begun last.
-    work_.clear(), at_ = 0, to_ = seconds;
+    work_.clear();
     for (size_t i = 0; i < list.size(); ++i) if (list[i].battle->seconds() < seconds) work_.push_back({-list[i].battle->toil(), i});
     std::sort(work_.begin(), work_.end());
-    const int hands = std::min(threads, int(work_.size())) - 1;
-    if (hands > 0) {
-        while (int(crew_.size()) < hands) crew_.emplace_back([this] { help(); });
-        std::lock_guard lock(mutex_);
-        ++round_, wanted_ = hands;
-    }
-    if (hands > 0) wake_.notify_all();
-    run();
-    if (hands > 0) {
-        std::unique_lock lock(mutex_);
-        wanted_ = 0;                                            // who has not woken up by now is not needed any more
-        rest_.wait(lock, [&] { return !busy_; });
-    }
-}
-void Fights::run() {
-    for (size_t k; (k = at_++) < work_.size();) {
+    workers_.run(work_.size(), threads, [&](size_t k) {
         Fight& f = list[work_[k].second];
-        while (f.battle->seconds() < to_) {
-            const bool minute = !f.battle->beat && to_ - f.battle->seconds() >= 60;
-            if (f.watched && to_ - f.battle->seconds() <= (minute ? 60 : 60 / f.battle->beats)) { if (f.before) *f.before = *f.battle; else f.before = std::make_shared<sim::Battle>(*f.battle); }
+        while (f.battle->seconds() < seconds) {
+            const bool minute = !f.battle->beat && seconds - f.battle->seconds() >= 60;
+            if (f.watched && seconds - f.battle->seconds() <= (minute ? 60 : 60 / f.battle->beats)) { if (f.before) *f.before = *f.battle; else f.before = std::make_shared<sim::Battle>(*f.battle); }
             if (minute) f.battle->step(); else f.battle->pulse();
             if (f.battle->beat) continue;                       // counted by the minute, whoever watches
             f.contact += f.battle->inContact();
@@ -97,17 +82,7 @@ void Fights::run() {
             if (f.battle->inContact()) for (auto& m : f.battle->companies) fired += m.fired;
             if (fired) f.shot = f.battle->tick, f.firing += fired;
         }
-    }
-}
-void Fights::help() {
-    std::unique_lock lock(mutex_);
-    for (int seen = 0;;) {
-        wake_.wait(lock, [&] { return quit_ || (wanted_ > 0 && round_ != seen); });
-        if (quit_) return;
-        seen = round_, --wanted_, ++busy_;
-        lock.unlock(), run(), lock.lock();
-        if (!--busy_) rest_.notify_all();
-    }
+    });
 }
 int Fights::minute(int threads) {
     int tick = 0;
@@ -160,9 +135,7 @@ void Fights::finish(Campaign& c) {
 }
 Fights::~Fights() {
     for (auto& t : pool_) t.join();
-    { std::lock_guard lock(mutex_); quit_ = true; }
-    wake_.notify_all();
-    for (auto& t : crew_) t.join();
+
 }
 
 // ---- Books ----------------------------------------------------------------------------------------------------
@@ -491,7 +464,7 @@ void Fights::enlist(Campaign& c, Job& job, const std::vector<int>& units) {
         double far = 1e18;
         if (foe < 0) for (auto& o : c.units) if (o.inField() && c.enemies(u.nation, o.nation)) if (double m = c.ground->metres(o.cell, u.cell) - (o.assault == u.cell ? 1e6 : 0); m < far) far = m, foe = o.cell;
         if (foe < 0) foe = u.cell;
-        job.aims.push_back({q.unit, {q.assault >= 0, c.ground->mapX(foe), c.ground->mapY(foe), camp[u.nation] ? sim::Side::Poland : sim::Side::Germany}});
+        job.aims.push_back({q.unit, {q.assault >= 0, c.ground->mapX(foe), c.ground->mapY(foe), camp[u.nation] ? sim::Side::Second : sim::Side::First}});
         Fight::Member m;
         m.unit = q.unit, m.side = job.aims.back().second.side, m.came = c.hour, m.men = m.menNow = q.men, m.tanks = m.tanksNow = q.tanks;
         std::erase_if(job.f.members, [&](const Fight::Member& o) { return o.unit == q.unit && !o.here && (m.men = o.men, m.tanks = o.tanks, true); });      // back again: one account

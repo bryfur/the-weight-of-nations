@@ -51,8 +51,8 @@ void battle(uint64_t seed) {
         if (std::sin(x * 0.11 + double(seed)) + std::sin(y * 0.093) > 1.2) g.cover[c] = Wood;
     }
     b.tick = 8 * 60, b.keen = true, b.seed = seed, b.scene = "alike", b.beats = 1;
-    for (const Side side : {Side::Germany, Side::Poland}) {
-        const bool german = side == Side::Germany;
+    for (const Side side : {Side::First, Side::Second}) {
+        const bool german = side == Side::First;
         Headquarters h;
         h.name = german ? "attackers" : "defenders", h.side = side, h.mission = german ? Mission::Attack : Mission::Hold, h.goalX = 8000, h.goalY = 6000, h.start = b.tick + 30, h.end = b.tick + 1440, h.delay = 20;
         if (!german) h.lines = {{7000, 2500, 7000, 9500}, {9500, 2500, 9500, 9500}};

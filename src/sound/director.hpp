@@ -2,11 +2,12 @@
 // requests to the mixer. Nothing here may give away what the player does not know: whoever is unseen is heard only as
 // fire from his direction, and not at all while he is quiet.
 #pragma once
-#include "break.hpp"
-#include "fire.hpp"
+#include "app/pace.hpp"
+#include "sound/break.hpp"
+#include "sound/fire.hpp"
 #include "map/weather.hpp"
-#include "mixer.hpp"
-#include "raid.hpp"
+#include "sound/mixer.hpp"
+#include "sound/raid.hpp"
 #include "render/view.hpp"
 #include "troop.hpp"
 #include <vector>
@@ -60,7 +61,7 @@ struct Moment {                                                 // what is shown
     std::vector<Fire> fires;                                    // houses, by src/physics
     float town = 0;                                             // 0 no town, 1 a great city around the place looked at
     bool siege = false;                                         // with the front at its edge: nothing drives, nobody works
-    sim::Side player = sim::Side::Germany;
+    sim::Side player = sim::Side::First;
     double speed = 1.0 / 60;                                    // game minutes a real second
     bool paused = true;
     const app::Reel* reel = nullptr;                            // the clock of the screen; the director keeps its own without one

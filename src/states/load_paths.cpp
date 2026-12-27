@@ -1,8 +1,8 @@
 // data/countries/<ID>/paths.txt: the long aims of a country and the steps that lead there (docs/paths.md has the words). One line, one thing: a word, a space, the rest.
 // Read twice: first the names, so that every table of data/states can speak of a step that has been done; then what they need and do.
-#include "states.hpp"
-#include "lines.hpp"
-#include "table.hpp"
+#include "states/states.hpp"
+#include "states/lines.hpp"
+#include "states/table.hpp"
 
 namespace states {
 namespace {

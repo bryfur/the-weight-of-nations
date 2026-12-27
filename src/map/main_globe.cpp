@@ -1,7 +1,7 @@
 // globe DATA OUT: what Europe's chart is covered with, in squares of 2 km, for tools/map/globe.py: the earth seen from afar has to have the
 // chart's own colours where the two meet. OUT: "WW2COVER", then 4096 x 4096 squares from the south-west, eight bytes each: water, wood, crop,
 // town, grass, bare, snow, marsh (255: all of it); then as many pairs of Look::bits and Look::conifer.
-#include "world.hpp"
+#include "map/world.hpp"
 #include <cstdio>
 #include <memory>
 

@@ -110,7 +110,7 @@ void Campaign::lend(std::vector<sim::Bridge>& to, const std::vector<uint8_t>& ca
     for (sim::Bridge& s : to) {
         const Bridge* b = const_cast<Campaign*>(this)->bridgeAt(s.id);
         if (!b || b->state == Bridge::Spent) continue;
-        s.state = b->state == Bridge::Blown ? sim::Bridge::Blown : sim::Bridge::Prepared, s.by = camp[b->nation] ? sim::Side::Poland : sim::Side::Germany;
+        s.state = b->state == Bridge::Blown ? sim::Bridge::Blown : sim::Bridge::Prepared, s.by = camp[b->nation] ? sim::Side::Second : sim::Side::First;
         s.since = b->since, s.fuse = b->state == Bridge::Prepared && !b->dud && b->fuse != kHeld ? b->fuse : -1;
         if (b->fuse == kHeld) s.spared |= uint8_t(1 << int(s.by));
         // That it is gone knows whoever blew it. Of the others the war keeps count for the player alone; his side goes into a battle with what he knows.
@@ -135,7 +135,7 @@ void Campaign::giveBack(const std::vector<sim::Bridge>& from, double x, double y
             if (n.cell < 0) continue;
             b = &keep(n);
         }
-        const uint8_t by = s.by == sim::Side::Germany ? first : second;
+        const uint8_t by = s.by == sim::Side::First ? first : second;
         if (s.state == sim::Bridge::Blown) { fell(*b, s.since, by), b->battle = !over; if (player) seen(*b); }
         else {
             if (b->nation != by) b->fuse = -1, b->dud = false;  // another's fuse

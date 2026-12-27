@@ -1,3 +1,4 @@
+#include "scenario/mokra.hpp"
 // Runs the war in Europe from 1 September 1939 by itself and compares it with history.
 //   campaign --why DAY [--seed S]                    what every staff weighed and every division does at noon of that day of September
 //   campaign --mokra                                the battle of Mokra as a sector of the war, and what follows from it

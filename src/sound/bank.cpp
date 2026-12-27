@@ -1,6 +1,6 @@
 // How each sound is made. Rates of fire and engine data carry their sources in data/sound/README.md; the shapes of
 // the sounds (levels of octave bands, decays) are ours, set to look like recordings of the real thing (tools/sound).
-#include "synth.hpp"
+#include "sound/synth.hpp"
 #include <functional>
 #include <thread>
 

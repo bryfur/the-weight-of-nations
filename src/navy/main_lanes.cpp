@@ -1,8 +1,8 @@
 // lanes [--data DIR] [--check] [--port NAME]: writes data/navy/lanes.tsv, the ways into harbours and through passages on the map's own
 // water with places to anchor beside them, and data/navy/europe.sea, the grid of the sea. Again after every change of the map or of ports.tsv, passages.tsv.
 #include "map/world.hpp"
-#include "table.hpp"
-#include "water.hpp"
+#include "navy/table.hpp"
+#include "navy/water.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>

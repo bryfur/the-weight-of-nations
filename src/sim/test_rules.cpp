@@ -1,6 +1,6 @@
 // The rules of battle one by one, on small invented fields, and the promises about chance, order and copies.
-#include "sim.hpp"
-#include "decided.hpp"
+#include "sim/sim.hpp"
+#include "sim/decided.hpp"
 #include <fstream>
 #include <iterator>
 #include <cmath>
@@ -20,10 +20,10 @@ static Battle field(int cells = 256) {
     g.w = g.h = cells;
     g.height.assign(size_t(cells) * size_t(cells), 0), g.cover.assign(g.height.size(), Open), g.edge.assign(g.height.size(), None);
     b.tick = 12 * 60;
-    for (Side s : {Side::Germany, Side::Poland}) {
+    for (Side s : {Side::First, Side::Second}) {
         Battalion n;
-        n.name = s == Side::Germany ? "German" : "Polish", n.side = s;
-        n.rallyX = s == Side::Germany ? 500 : cells * 32 - 500, n.rallyY = cells * 16;
+        n.name = s == Side::First ? "German" : "Polish", n.side = s;
+        n.rallyX = s == Side::First ? 500 : cells * 32 - 500, n.rallyY = cells * 16;
         b.battalions.push_back(n);
     }
     return b;
@@ -102,14 +102,14 @@ static void bridges() {
     b.order(rear, Order::Move, 5500, 3000, 0);
     check(std::abs(over(b, rear) - 3000) < 100, "the way leads over the near one");
     b.companies[size_t(us)].x = 40000, b.companies[size_t(us)].y = 30000;
-    check(b.prepare(0, Side::Germany) && !b.blow(0, Side::Germany) && b.bridges[0].state == Bridge::Prepared, "not while our own are on it");
+    check(b.prepare(0, Side::First) && !b.blow(0, Side::First) && b.bridges[0].state == Bridge::Prepared, "not while our own are on it");
     b.companies[size_t(us)].x = 30000;
     const uint64_t before = b.hash();
-    check(b.blow(0, Side::Germany) && b.blown.size() == 1 && b.hash() != before, "once they are over it goes");
+    check(b.blow(0, Side::First) && b.blown.size() == 1 && b.hash() != before, "once they are over it goes");
     check(std::abs(over(b, rear) - 6000) < 100, "and who was to go over it takes the other way");
-    check(b.bridgesAs(Side::Germany)[0].state == Bridge::Blown && b.bridgesAs(Side::Poland)[0].state == Bridge::Whole, "the enemy does not know it yet");
+    check(b.bridgesAs(Side::First)[0].state == Bridge::Blown && b.bridgesAs(Side::Second)[0].state == Bridge::Whole, "the enemy does not know it yet");
     b.companies[size_t(him)].x = 55000, b.step();
-    check(b.bridgesAs(Side::Poland)[0].state == Bridge::Blown && b.blown.empty(), "until somebody has come near enough to see it");
+    check(b.bridgesAs(Side::Second)[0].state == Bridge::Blown && b.blown.empty(), "until somebody has come near enough to see it");
     // Saved, and opened on a ground on which it stands.
     Battle c;
     c.ground = b.ground;
@@ -124,8 +124,8 @@ static void bridges() {
     const int one = d.add("motorised rifle company", "ours", 0, 2000, 3000, 550, 0);
     d.add(std::vector<Bridge>{{.id = 1, .x = 4100, .y = 2980}, {.id = 2, .x = 4100, .y = 3020}}), d.span();
     std::vector<int32_t> way;
-    check(d.blow(0, Side::Germany) && d.ground.path(3000, 3000, 5000, 3000, Mover::Men, way), "one of two side by side still carries");
-    check(d.blow(1, Side::Germany) && !d.ground.path(3000, 3000, 5000, 3000, Mover::Men, way), "with both gone nobody comes over");
+    check(d.blow(0, Side::First) && d.ground.path(3000, 3000, 5000, 3000, Mover::Men, way), "one of two side by side still carries");
+    check(d.blow(1, Side::First) && !d.ground.path(3000, 3000, 5000, 3000, Mover::Men, way), "with both gone nobody comes over");
     (void)one;
 }
 
@@ -322,14 +322,14 @@ static void sky() {
 
     b = field();
     b.add("105 mm battery", "guns", 0, 1000, 4000, 500, 0), b.add("uhlan squadron", "men", 1, 7000, 4000, 600, 800);
-    b.fires.push_back({Side::Germany, b.tick, b.tick + 3, 6500, 4000, true});
+    b.fires.push_back({Side::First, b.tick, b.tick + 3, 6500, 4000, true});
     b.step();
     check(b.companies[0].aimed && b.companies[0].aimSmoke && b.companies[0].aimX == 6500 && b.smokes.size() == 1 && b.companies[0].ammo[0] < 900, "a battery fires smoke as told, and shows where");
     for (int k = 0; k < 4; ++k) b.step();
     check(!b.companies[0].aimed && !b.companies[0].aimSmoke, "and stops when told");
     b = field();
     b.add("uhlan squadron", "men", 1, 5000, 4000, 600, 0), b.add("motorised rifle company", "far", 0, 1000, 4000, 500, 0);
-    b.strikes.push_back({Side::Germany, b.tick + 1, 5000, 4000, 20});
+    b.strikes.push_back({Side::First, b.tick + 1, 5000, 4000, 20});
     b.step();
     check(b.bombed.empty(), "no bombs before their time");
     b.step();
@@ -348,7 +348,7 @@ static void gunners() {
         for (int x = 3600; x < 4000; x += 32) paint(b, x, x + 32, Wood);
         b.add("105 mm battery", "guns", 0, 1000, 6000, 500, 500);
         for (int j = 0; j < 3; ++j) b.add("Polish rifle company", "p", 1, 7000, 5900 + 100 * j, 500, 0);
-        for (Company& c : b.companies) if (c.side == Side::Poland) c.path = {7000, 1000};
+        for (Company& c : b.companies) if (c.side == Side::Second) c.path = {7000, 1000};
         if (!k) b.companies[0].halted = b.tick;
         else b.tick += 60;
         const int began = b.tick;
@@ -383,8 +383,8 @@ static void shelled() {
     Battle b = field();
     paint(b, 6200, 6900, Buildings);
     b.add("105 mm battery", "guns", 0, 1000, 4000, 700, 0), b.add("motorised rifle company", "eyes", 0, 5200, 4000, 600, 600), b.add("uhlan squadron", "men", 1, 6500, 4000, 600, 600);
-    b.fires.push_back({Side::Germany, b.tick, b.tick + 40, 6500, 4000});
-    b.strikes.push_back({Side::Germany, b.tick + 5, 6500, 4000, 20});
+    b.fires.push_back({Side::First, b.tick, b.tick + 40, 6500, 4000});
+    b.strikes.push_back({Side::First, b.tick + 5, 6500, 4000, 20});
     int heavy = 0, light = 0, loads = 0, drawn = 0, wrong = 0;
     for (int k = 0; k < 60; ++k) {
         b.step();
@@ -412,7 +412,7 @@ static void shelled() {
     check(c.hash() != b.hash() && c.hash(false) == b.hash(false), "without it everything else is the same");
     for (int k = 0; k < 30; ++k) b.step(), c.step();
     check(c.hash(false) == b.hash(false), "    and stays so: it has no effect");
-    check(b.believed(Side::Germany).torn.empty(), "a staff's map does not carry it");
+    check(b.believed(Side::First).torn.empty(), "a staff's map does not carry it");
     std::vector<Torn> a{{1, 1, {65000, 3, 0}, -1}, {5, 1, {1, 0, 0}, 90}}, o{{0, 0, {1000, 2, 1}, 70}, {4, 0, {0, 0, 2}, 100}, {9, 9, {7, 0, 0}, -1}};
     addTorn(a, o, 1, 1);
     check(a.size() == 3 && a[0].count[0] == 65535 && a[0].count[1] == 5 && a[0].lit == 70 && a[1].lit == 90 && a[1].count[2] == 2 && a[2].x == 10, "lists add up, stop at the most a cell can count, and keep the first fire");
@@ -424,7 +424,7 @@ static Battle brawl(uint64_t seed) {
     b.seed = seed;
     paint(b, 6000, 7000, Wood);
     bank(b, 9000, 6000);
-    for (int k = 0; k < 4; ++k) for (Side s : {Side::Germany, Side::Poland}) {
+    for (int k = 0; k < 4; ++k) for (Side s : {Side::First, Side::Second}) {
         Battalion n = b.battalions[size_t(s)];
         n.name += std::to_string(k);
         b.battalions.push_back(n);
@@ -436,7 +436,7 @@ static Battle brawl(uint64_t seed) {
         b.battalions[size_t(g)].plan = {{b.tick + 5, Mission::Attack, 6500, y, 3500, y, 1200, b.tick + 240}};
         b.battalions[size_t(p)].plan = {{b.tick, k == 3 ? Mission::Attack : Mission::Hold, k == 3 ? 3000 : 6500, y, 6500, y, 1200, b.tick + 240}};
     }
-    b.strikes.push_back({Side::Germany, b.tick + 30, 6300, 4000, 12});
+    b.strikes.push_back({Side::First, b.tick + 30, 6300, 4000, 12});
     return b;
 }
 static void promises() {
@@ -608,8 +608,8 @@ static void ships() {
     Battle quiet = b;
     const int gun = shipGun(280), small = shipGun(150);
     check(gun >= 0 && small >= 0 && gun != small && weapons[gun].shell > 200, "there are ships' guns among the weapons");
-    b.outside.push_back({kOutside + 1, Side::Germany, gun, 4, 6000, -9000, 40, b.tick, b.tick + 60, 6000, 4000, 150});
-    b.outside.push_back({kOutside + 2, Side::Germany, small, 10, 6000, -9000, 120, b.tick, b.tick + 60, 6000, 4000, 150});
+    b.outside.push_back({kOutside + 1, Side::First, gun, 4, 6000, -9000, 40, b.tick, b.tick + 60, 6000, 4000, 150});
+    b.outside.push_back({kOutside + 2, Side::First, small, 10, 6000, -9000, 120, b.tick, b.tick + 60, 6000, 4000, 150});
     for (int k = 0; k < 137; ++k) b.pulse();
     const auto bytes = b.save();
     Battle c;
@@ -625,7 +625,7 @@ static void ships() {
     check(hit.men < whole.men && hit.men > whole.men / 3, "forty heavy and 120 medium shells cost a company that is dug in some of its men, not all"), printf("      %d men against %d\n", hit.men, whole.men);
     Battle far = shore(3);
     far.add("Polish rifle company", "coast", 1, 6000, 4000, 500, 700), far.add("German rifle company", "ours", 0, 6100, 4100, 500, 0);
-    far.outside.push_back({kOutside + 1, Side::Germany, gun, 4, 6000, -9000, 40, far.tick, far.tick + 60, 6000, 4000, 150});
+    far.outside.push_back({kOutside + 1, Side::First, gun, 4, 6000, -9000, 40, far.tick, far.tick + 60, 6000, 4000, 150});
     for (int k = 0; k < 30; ++k) far.step();
     check(far.outside.size() == 1 && far.outside[0].rounds == 40, "nobody fires where his own people stand");
 }
@@ -634,9 +634,9 @@ static void saving() {
     // In the middle of a fight, with a staff in the middle of its games.
     Battle b = brawl(11);
     b.scene = "brawl";
-    for (Side side : {Side::Germany, Side::Poland}) {
+    for (Side side : {Side::First, Side::Second}) {
         Headquarters h;
-        h.name = "staff", h.side = side, h.mission = side == Side::Germany ? Mission::Attack : Mission::Hold, h.goalX = 9500, h.goalY = 6000, h.start = b.tick, h.end = b.tick + 600, h.delay = 15, h.plays = true;
+        h.name = "staff", h.side = side, h.mission = side == Side::First ? Mission::Attack : Mission::Hold, h.goalX = 9500, h.goalY = 6000, h.start = b.tick, h.end = b.tick + 600, h.delay = 15, h.plays = true;
         h.lines = {{6500, 2000, 6500, 10000}};
         for (int k = 2; k < 10; ++k) if (b.battalions[size_t(k)].side == side) h.battalions.push_back(k), b.battalions[size_t(k)].hq = int(b.headquarters.size());
         b.headquarters.push_back(h);
@@ -674,17 +674,17 @@ static void staffs() {
     for (int k = 0; k < 4; ++k) b.add("light tank company", "t", 0, 1500, 5400 + 300 * k, 500, 0), b.add("motorised rifle company", "r", 2, 1200, 5400 + 300 * k, 500, 0);
     b.add("uhlan squadron", "hidden", 1, 8000, 6000, 500, 500), b.add("uhlan squadron", "far", 1, 11000, 11000, 500, 500);
     Headquarters h;
-    h.name = "division", h.side = Side::Germany, h.mission = Mission::Attack, h.goalX = 8000, h.goalY = 6000, h.start = b.tick, h.end = b.tick + 400, h.delay = 20, h.battalions = {0, 2};
+    h.name = "division", h.side = Side::First, h.mission = Mission::Attack, h.goalX = 8000, h.goalY = 6000, h.start = b.tick, h.end = b.tick + 400, h.delay = 20, h.battalions = {0, 2};
     b.headquarters.push_back(h);
     b.step();
-    Battle m = b.believed(Side::Germany);
+    Battle m = b.believed(Side::First);
     int strangers = 0;
-    for (const Company& c : m.companies) strangers += c.side == Side::Poland && !c.gone();
+    for (const Company& c : m.companies) strangers += c.side == Side::Second && !c.gone();
     check(strangers == 0, "a staff does not know what nobody has reported");
     check(m.companies[8].x == 0 && m.companies[8].men == 0, "not even by accident");
     for (int k = 0; k < 360; ++k) b.step();
     int there = 0;
-    for (const Company& c : b.companies) there += c.side == Side::Germany && !c.gone() && std::hypot(c.x / 10 - 8000, c.y / 10 - 6000) < 900;
+    for (const Company& c : b.companies) there += c.side == Side::First && !c.gone() && std::hypot(c.x / 10 - 8000, c.y / 10 - 6000) < 900;
     check(b.headquarters[0].decided >= 0 && there >= 3, "it plans an attack and takes the place");
     // It takes what it has seen for as many as it saw.
     {
@@ -695,11 +695,11 @@ static void staffs() {
             if (small) v.companies[1].men = v.companies[1].start = 20;
             for (Company& c : v.companies) { for (auto& a : c.ammo) a = 0; c.reserve = 0; }
             Headquarters o;
-            o.name = "d", o.side = Side::Germany, o.battalions = {0}, o.goalX = 8000, o.goalY = 6000, o.automatic = false;
+            o.name = "d", o.side = Side::First, o.battalions = {0}, o.goalX = 8000, o.goalY = 6000, o.automatic = false;
             v.headquarters.push_back(o);
             for (int k = 0; k < 12; ++k) v.step();
-            const Battle w = v.believed(Side::Germany);
-            for (const Company& c : w.companies) if (c.side == Side::Poland && !c.gone()) taken[small] += c.men;
+            const Battle w = v.believed(Side::First);
+            for (const Company& c : w.companies) if (c.side == Side::Second && !c.gone()) taken[small] += c.men;
         }
         printf("     a full company is taken for %d men, twenty men for %d\n", taken[0], taken[1]);
         check(taken[0] > 120 && taken[1] > 0 && taken[1] < 60, "twenty men are not taken for a company");
@@ -730,7 +730,7 @@ static void staffs() {
     int slowest = 0;
     for (int k = 0; k < 300; ++k) b.step(), slowest = std::max(slowest, b.headquarters[0].study.base ? 1 : 0);
     there = 0;
-    for (const Company& c : b.companies) there += c.side == Side::Germany && !c.gone() && std::hypot(c.x / 10 - 8000, c.y / 10 - 6000) < 1200;
+    for (const Company& c : b.companies) there += c.side == Side::First && !c.gone() && std::hypot(c.x / 10 - 8000, c.y / 10 - 6000) < 1200;
     check(there >= 2 && !slowest, "by rule of thumb too, without playing anything");
     // The war above gives it another goal; the same goal again changes nothing; some of its companies are called away.
     const int decided = b.headquarters[0].decided;
@@ -749,7 +749,7 @@ static void staffs() {
     b.direct(0, Mission::Withdraw, 1500, 6000, {}, b.tick, b.tick + 500);
     for (int k = 0; k < 150; ++k) b.step();
     int back = 0;
-    for (const Company& c : b.companies) back += c.side == Side::Germany && c.x < 40000;
+    for (const Company& c : b.companies) back += c.side == Side::First && c.x < 40000;
     check(back == 4, "told to go back, all of it goes");
     // The evening of whoever holds: after a bad day he asks to go, after a quiet one not; he goes when he is told to, not before.
     for (int bad = 0; bad < 2; ++bad) {
@@ -761,7 +761,7 @@ static void staffs() {
         for (Company& c : e.companies) for (auto& a : c.ammo) a = 0, c.reserve = 0;             // nobody shoots
         e.battalions[1].plan = {Task{e.tick, Mission::Hold, 6000, 5800, 0, 0, 1200, 0}}, e.battalions[1].hq = 0;
         Headquarters q;
-        q.name = "div", q.side = Side::Poland, q.battalions = {1}, q.goalX = 6500, q.goalY = 5800, q.end = e.tick + 3000;
+        q.name = "div", q.side = Side::Second, q.battalions = {1}, q.goalX = 6500, q.goalY = 5800, q.end = e.tick + 3000;
         q.lines = {{6000, 5200, 6000, 6400}};
         e.headquarters.push_back(q);
         while (e.tick % 1440 < 12 * 60) e.step();
@@ -817,7 +817,7 @@ static void staffs() {
             b = field(384), b.seed = s;
             b.add("Polish rifle company", "column", 1, 4000, 6000, 500, 0);
             const int at = b.tick + 20;
-            b.strikes.push_back({Side::Germany, at, 4000, 6000, 12});
+            b.strikes.push_back({Side::First, at, 4000, 6000, 12});
             int32_t x = 0, y = 0;
             for (int k = 0; k < 24; ++k) {
                 b.companies[0].seen = 1000;
@@ -834,7 +834,7 @@ static void staffs() {
             b = field(384), b.seed = s;
             b.add("Polish rifle company", "p", 1, 4000, 6000, 500, 500);
             if (guns) b.add("cavalry machine-gun squadron", "mg", 1, 4200, 6000, 500, 500), b.add("cavalry machine-gun squadron", "mg", 1, 4200, 6200, 500, 500);
-            b.strikes.push_back({Side::Germany, b.tick + 12, 4000, 6000, 12});
+            b.strikes.push_back({Side::First, b.tick + 12, 4000, 6000, 12});
             for (int k = 0; k < 14; ++k) b.companies[0].seen = 1000, b.step();
             lost[guns] += b.planes[0];
         }
@@ -849,10 +849,10 @@ static void staffs() {
         br.id = 7, br.x = 8000, br.y = 6000, br.length = 40;
         b.add({br}), b.span();
         b.add("Polish rifle company", "p", 1, 9000, 6000, 500, 0);
-        check(b.charge(0, Side::Poland) == -1, "riflemen lay no charges");
+        check(b.charge(0, Side::Second) == -1, "riflemen lay no charges");
         b.add("Polish engineer company", "e", 1, 9500, 6300, 500, 0);
-        check(b.charge(0, Side::Poland) == 1 && b.bridges[0].state == Bridge::Whole && !b.fire(0, Side::Poland), "engineers are sent, and nothing is ready yet");
-        const Battle::Charging w = b.wouldCharge(0, Side::Poland);
+        check(b.charge(0, Side::Second) == 1 && b.bridges[0].state == Bridge::Whole && !b.fire(0, Side::Second), "engineers are sent, and nothing is ready yet");
+        const Battle::Charging w = b.wouldCharge(0, Side::Second);
         printf("     charges at a bridge 1.5 km off: said to take %d minutes, %.0f m of way\n", w.minutes, double(w.metres));
         check(w.company == 1 && w.metres > 1000 && w.metres < 2500 && w.minutes > 45 && w.minutes < 150, "and told beforehand how long they need");
         for (int k = 0; k < 20; ++k) b.step();
@@ -860,7 +860,7 @@ static void staffs() {
         for (int k = 0; k < 400 && b.bridges[0].state == Bridge::Whole; ++k) b.step();
         check(!early && b.bridges[0].state == Bridge::Prepared, "after a time the charges are laid");
         for (int k = 0; k < 60; ++k) b.step();
-        check(b.bridges[0].state == Bridge::Prepared && !b.fire(0, Side::Germany), "it waits for his word, and not for the enemy's");
+        check(b.bridges[0].state == Bridge::Prepared && !b.fire(0, Side::First), "it waits for his word, and not for the enemy's");
         {   // Another bridge as far from where they stand, and before theirs in the list: the charges go to the one he named.
             Battle two = field(512);
             river(two, 8000, 6000), two.ground.prepare();
@@ -869,7 +869,7 @@ static void staffs() {
             two.add({p, q}), two.span();
             two.add("Polish engineer company", "e", 1, 8170, 5800, 500, 0);
             const size_t named = two.bridges[0].id == 9 ? 0 : 1;
-            const int sent = two.charge(named, Side::Poland);
+            const int sent = two.charge(named, Side::Second);
             Battle c;
             c.ground = two.ground;
             for (int k = 0; k < 30; ++k) two.step();
@@ -885,22 +885,22 @@ static void staffs() {
             p.id = 7, p.x = 8000, p.y = 6000, p.length = 11;
             two.add({p}), two.span();
             two.add("Polish engineer company", "e", 1, 11000, 6000, 500, 0);
-            const Battle::Charging before = two.wouldCharge(0, Side::Poland);
-            two.prepare(0, Side::Germany);
-            if (gone) two.blow(0, Side::Germany);
-            const Battle::Charging after = two.wouldCharge(0, Side::Poland);
-            check(two.bridgesAs(Side::Poland)[0].state == Bridge::Whole && after.company == 0 && after.minutes == before.minutes && after.metres == before.metres, gone ? "a bridge blown unseen is spoken of like a whole one" : "a bridge the enemy has charged is spoken of like a whole one");
-            check(two.charge(0, Side::Poland) == 0, "    engineers can be sent there");
+            const Battle::Charging before = two.wouldCharge(0, Side::Second);
+            two.prepare(0, Side::First);
+            if (gone) two.blow(0, Side::First);
+            const Battle::Charging after = two.wouldCharge(0, Side::Second);
+            check(two.bridgesAs(Side::Second)[0].state == Bridge::Whole && after.company == 0 && after.minutes == before.minutes && after.metres == before.metres, gone ? "a bridge blown unseen is spoken of like a whole one" : "a bridge the enemy has charged is spoken of like a whole one");
+            check(two.charge(0, Side::Second) == 0, "    engineers can be sent there");
             for (int k = 0; k < 150; ++k) two.step();
-            const Bridge q = two.bridgesAs(Side::Poland)[0];
-            check(gone ? q.state == Bridge::Blown : q.state == Bridge::Prepared && q.by == Side::Germany, "    and find it as it is");
-            check(two.companies[0].bridge == 0 && two.wouldCharge(0, Side::Poland).company == -1, "    after which nobody is sent there");
+            const Bridge q = two.bridgesAs(Side::Second)[0];
+            check(gone ? q.state == Bridge::Blown : q.state == Bridge::Prepared && q.by == Side::First, "    and find it as it is");
+            check(two.companies[0].bridge == 0 && two.wouldCharge(0, Side::Second).company == -1, "    after which nobody is sent there");
         }
         // Nothing he sees or says changes in the minute in which the enemy does something there that he cannot see (findings 40, 42, 43).
         {
             auto same = [](const Bridge& a, const Bridge& b) { return a.state == b.state && a.by == b.by && a.spared == b.spared && a.since == b.since && a.fuse == b.fuse; };
             auto make = [&] { Battle two = field(512); river(two, 8000, 6000), two.ground.prepare(); Bridge p; p.id = 7, p.x = 8000, p.y = 6000, p.length = 11; two.add({p}), two.span(); return two; };
-            const Side me = Side::Poland, he = Side::Germany;
+            const Side me = Side::Second, he = Side::First;
             Battle a = make();
             check(a.spare(0, me, true) && a.bridgeAs(a.bridges[0], me).spared && !a.bridgeAs(a.bridges[0], he).spared, "he wants a bridge to stand, and only his side knows");
             const Bridge before = a.bridgeAs(a.bridges[0], me);
@@ -929,11 +929,11 @@ static void staffs() {
         for (Company& c : b.companies) { for (auto& a : c.ammo) a = 0; c.reserve = 0, c.seen = 1000; }
         b.changed();
         const uint64_t asked = b.hash();
-        const Battle::Firing f = b.wouldFire(0, Side::Poland);
+        const Battle::Firing f = b.wouldFire(0, Side::Second);
         printf("     before it is fired: %d, %zu cut off, %zu to go round\n", int(f.why), f.cutOff.size(), f.goRound.size());
         check(f.why == Battle::Firing::Now && f.cutOff == std::vector<int>{2} && f.goRound.empty() && b.hash() == asked, "he is told who would be cut off, and asking changes nothing");
-        check(b.wouldFire(0, Side::Germany).why == Battle::Firing::NoCharges, "the enemy has no charges there");
-        check(b.spare(0, Side::Poland, true) && b.bridgesAs(Side::Poland)[0].spared && !b.bridgesAs(Side::Germany)[0].spared, "he has it spared, and the enemy does not learn it");
+        check(b.wouldFire(0, Side::First).why == Battle::Firing::NoCharges, "the enemy has no charges there");
+        check(b.spare(0, Side::Second, true) && b.bridgesAs(Side::Second)[0].spared && !b.bridgesAs(Side::First)[0].spared, "he has it spared, and the enemy does not learn it");
         Battle again;
         again.ground = b.ground;
         check(again.load(b.save()) && again.bridges[0].spared && again.hash() == b.hash(), "which is saved");
@@ -942,24 +942,24 @@ static void staffs() {
         {   // A minute that somebody had set for it does not outlast his word, and his word can be taken back (92).
             Battle c = b;
             c.bridges[0].fuse = c.tick + 1, c.bridges[0].spared = 0;
-            check(c.spare(0, Side::Poland, true) && c.bridgeAs(c.bridges[0], Side::Poland).fuse < 0, "a fuse that was set is put out by his word (92)");
+            check(c.spare(0, Side::Second, true) && c.bridgeAs(c.bridges[0], Side::Second).fuse < 0, "a fuse that was set is put out by his word (92)");
             c.companies[3].state = State::Gone;
             for (int k = 0; k < 5; ++k) c.step();
-            check(c.bridges[0].state == Bridge::Prepared && c.spare(0, Side::Poland, false) && c.wouldFire(0, Side::Poland).why == Battle::Firing::Now && c.fire(0, Side::Poland), "    it stands, and can still be let go or fired (92)");
+            check(c.bridges[0].state == Bridge::Prepared && c.spare(0, Side::Second, false) && c.wouldFire(0, Side::Second).why == Battle::Firing::Now && c.fire(0, Side::Second), "    it stands, and can still be let go or fired (92)");
         }
         {   // A file of version 13: one wish for both, and a side's own bit where its engineers had found the other's charges (96).
             Battle old = b;
-            old.bridges[0].by = Side::Germany, old.bridges[0].spared = 1, old.bridges[0].known = 1 << int(Side::Poland);
+            old.bridges[0].by = Side::First, old.bridges[0].spared = 1, old.bridges[0].known = 1 << int(Side::Second);
             Battle c;
             c.ground = b.ground;
             const bool read = c.load(old.save(13));
-            check(read && c.bridgeAs(c.bridges[0], Side::Poland).state == Bridge::Prepared && c.bridgeAs(c.bridges[0], Side::Poland).by == Side::Germany, "from an older file: charges once found are still known (96)");
-            check(read && c.bridgeAs(c.bridges[0], Side::Germany).spared && !c.bridgeAs(c.bridges[0], Side::Poland).spared, "    and the wish is of the side whose charges they are");
-            old.bridges[0].state = Bridge::Blown, old.bridges[0].known = 1 << int(Side::Germany);
-            check(c.load(old.save(13)) && c.bridgeAs(c.bridges[0], Side::Germany).state == Bridge::Blown && c.bridgeAs(c.bridges[0], Side::Poland).state == Bridge::Whole, "    and who had seen that it was gone");
+            check(read && c.bridgeAs(c.bridges[0], Side::Second).state == Bridge::Prepared && c.bridgeAs(c.bridges[0], Side::Second).by == Side::First, "from an older file: charges once found are still known (96)");
+            check(read && c.bridgeAs(c.bridges[0], Side::First).spared && !c.bridgeAs(c.bridges[0], Side::Second).spared, "    and the wish is of the side whose charges they are");
+            old.bridges[0].state = Bridge::Blown, old.bridges[0].known = 1 << int(Side::First);
+            check(c.load(old.save(13)) && c.bridgeAs(c.bridges[0], Side::First).state == Bridge::Blown && c.bridgeAs(c.bridges[0], Side::Second).state == Bridge::Whole, "    and who had seen that it was gone");
         }
         b.companies[3].state = State::Gone;
-        const bool lit = b.fire(0, Side::Poland);
+        const bool lit = b.fire(0, Side::Second);
         b.step(), b.step();
         check(lit && b.bridges[0].state == Bridge::Blown, "and goes when he says so");
     }
@@ -978,7 +978,7 @@ static void staffs() {
             for (int k = 0; k < 2; ++k) b.add("light tank company", "g", 0, 900, 5800 + 400 * k, 500, 0);
             for (Company& c : b.companies) { for (auto& a : c.ammo) a = 0; c.reserve = 0; }                 // it is about the bridge
             Headquarters q;
-            q.name = "div", q.side = Side::Poland, q.battalions = {1}, q.delay = 10, q.end = b.tick + 2000;
+            q.name = "div", q.side = Side::Second, q.battalions = {1}, q.delay = 10, q.end = b.tick + 2000;
             q.mission = kind == 2 ? Mission::Attack : Mission::Withdraw, q.goalX = kind == 2 ? 1000 : 14000, q.goalY = 6000, q.start = b.tick + 60;
             b.headquarters.push_back(q);
             for (int k = 0; k < 330; ++k) {
@@ -1023,7 +1023,7 @@ static void works() {
             Company& c = b.companies[1];
             c.men = c.start = 12, c.arms[0] = c.arms[1] = c.arms[2] = c.arms[3] = 0;
             if (stands) shelter(c, stands, 1);
-            b.fires.push_back({Side::Germany, b.tick, b.tick + minutes, 4000, 4000});
+            b.fires.push_back({Side::First, b.tick, b.tick + minutes, 4000, 4000});
             for (int k = 0; k < minutes; ++k) b.companies[1].seen = 900, b.companies[1].cohesion = 1000, b.changed(), b.step();
             lost += 12 - b.companies[1].men, down += b.companies[1].suppression, left += b.companies[1].posts;
         }
@@ -1095,7 +1095,7 @@ static void works() {
 
 // Works stay where they are, whoever goes and comes: works.cpp.
 static void places() {
-    auto work = [](int k, int x, int y, Side side = Side::Poland, int stands = 155) {
+    auto work = [](int k, int x, int y, Side side = Side::Second, int stands = 155) {
         Bunker b;
         b.id = placeId(x, y) + uint64_t(k), b.x = x, b.y = y, b.faceX = -1000, b.stands = b.built = int16_t(stands), b.wire = 1000, b.side = side;       // they look west
         return b;
@@ -1133,10 +1133,10 @@ static void places() {
         minutes(b, 4);
         const int early = b.companies[1].posts;
         minutes(b, 4);
-        check(early == 0 && b.companies[1].posts == 3 && b.bunkers[0].side == Side::Germany, "empty for five minutes, they are his");
+        check(early == 0 && b.companies[1].posts == 3 && b.bunkers[0].side == Side::First, "empty for five minutes, they are his");
         Battle c = field();
         check(c.load(b.save()) && c.hash() == b.hash() && c.bunkers.size() == 3 && c.bunkers[1].holder == 1, "and that is saved");
-        const auto map = b.believed(Side::Poland);
+        const auto map = b.believed(Side::Second);
         check(map.bunkers.empty(), "whose works the enemy sits in does not stand on a staff's map as empty");
     }
     {   // From the front and from behind, machine guns on a dozen men in one work.
@@ -1158,11 +1158,11 @@ static void places() {
             Battle b = field();
             b.seed = s;
             std::vector<Bunker> all;
-            for (int k = 0; k < 16; ++k) all.push_back(work(k, 3960 + k % 4 * 25, 3960 + k / 4 * 25, Side::Poland, 57));
+            for (int k = 0; k < 16; ++k) all.push_back(work(k, 3960 + k % 4 * 25, 3960 + k / 4 * 25, Side::Second, 57));
             b.add(all);
             b.add("105 mm battery", "guns", 0, 500, 4000, 500, 0), b.add("Polish fortress company", "bait", 1, 4000, 4000, 500, 900);
             b.companies[1].men = b.companies[1].start = 8, silent(b.companies[1]);
-            b.fires.push_back({Side::Germany, b.tick, b.tick + 40, 4000, 4000});
+            b.fires.push_back({Side::First, b.tick, b.tick + 40, 4000, 4000});
             for (int k = 0; k < 40; ++k) if (!b.companies[1].gone()) b.companies[1].seen = 900, b.companies[1].cohesion = 1000, b.companies[1].men = 8, b.changed(), b.step();
             for (auto& q : b.bunkers) down += q.state == Bunker::Broken;
             b.garrison(true);
@@ -1174,36 +1174,36 @@ static void places() {
     {   // Blown up by order: engineers go there and lay their charges; not while the enemy sits in it; and if it is to stand it stands.
         Battle b = line();
         b.add("German engineer company, on foot", "engineers", 1, 5000, 4000, 500, 0);
-        const auto would = b.wouldChargeWork(1, Side::Poland);
-        check(would.company == 0 && would.minutes > 30 && would.minutes < 90 && b.chargeWork(1, Side::Poland) == 0, "engineers are sent to a work");
+        const auto would = b.wouldChargeWork(1, Side::Second);
+        check(would.company == 0 && would.minutes > 30 && would.minutes < 90 && b.chargeWork(1, Side::Second) == 0, "engineers are sent to a work");
         int laid = -1;
         for (int k = 0; k < 120 && laid < 0; ++k) { b.step(); if (b.bunkers[1].state == Bunker::Prepared) laid = k; }
-        check(laid > 20 && b.bunkers[1].by == Side::Poland, "after a while the charges are laid");
+        check(laid > 20 && b.bunkers[1].by == Side::Second, "after a while the charges are laid");
         {   // The enemy's wish is his own affair: it does not hold our charges back, and he learns nothing by it.
             Battle c = b;
-            check(c.spareWork(1, Side::Germany, true) && !c.bunkersAs(Side::Poland)[1].spared && c.bunkersAs(Side::Germany)[1].spared && c.bunkersAs(Side::Germany)[1].state == Bunker::Whole, "the enemy may want it to stand, and does not hear of charges");
+            check(c.spareWork(1, Side::First, true) && !c.bunkersAs(Side::Second)[1].spared && c.bunkersAs(Side::First)[1].spared && c.bunkersAs(Side::First)[1].state == Bunker::Whole, "the enemy may want it to stand, and does not hear of charges");
             c.order(0, Order::Move, 4400, 4000, 0), minutes(c, 5);
-            check(c.fireWork(1, Side::Poland) && (minutes(c, 30), c.bunkers[1].state == Bunker::Blown), "    it goes all the same when we say so");
+            check(c.fireWork(1, Side::Second) && (minutes(c, 30), c.bunkers[1].state == Bunker::Blown), "    it goes all the same when we say so");
         }
-        check(b.spareWork(1, Side::Poland, true) && b.fireWork(1, Side::Poland) && !b.bunkers[1].spared, "he can let it stand, and think again");
+        check(b.spareWork(1, Side::Second, true) && b.fireWork(1, Side::Second) && !b.bunkers[1].spared, "he can let it stand, and think again");
         minutes(b, 3);
         check(b.bunkers[1].state == Bunker::Prepared, "not while our own are at it");
         b.order(0, Order::Move, 4400, 4000, 0), minutes(b, 30);
         check(b.bunkers[1].state == Bunker::Blown && b.bunkers[0].state == Bunker::Whole, "then it goes, and the others stand");
-        check(b.bunkersAs(Side::Germany)[1].state == Bunker::Whole && b.bunkersAs(Side::Poland)[1].gone(), "the enemy does not know it before he has seen it");
+        check(b.bunkersAs(Side::First)[1].state == Bunker::Whole && b.bunkersAs(Side::Second)[1].gone(), "the enemy does not know it before he has seen it");
         b.companies[0].state = State::Gone, b.changed();         // else they would stop before him
         b.bunkers[1].known = 2, b.add("German engineer company, on foot", "theirs", 0, 2700, 4000, 500, 0);
-        check(b.chargeWork(1, Side::Poland) < 0 && b.chargeWork(1, Side::Germany) == 1, "so his engineers can be sent there");
+        check(b.chargeWork(1, Side::Second) < 0 && b.chargeWork(1, Side::First) == 1, "so his engineers can be sent there");
         minutes(b, 60);
-        check(b.bunkersAs(Side::Germany)[1].gone() && !b.companies[1].work && b.bunkers[1].by == Side::Poland, "and find it in ruins");
+        check(b.bunkersAs(Side::First)[1].gone() && !b.companies[1].work && b.bunkers[1].by == Side::Second, "and find it in ruins");
     }
     {   // One of three works is to go while their company is in them: not before it has left, and nothing is wrong with it afterwards.
         Battle b = line();
         b.add("Polish fortress company", "crew", 1, 4110, 4000, 500, 900), b.add("German engineer company, on foot", "engineers", 1, 4500, 4000, 500, 0);
         b.companies[0].men = b.companies[0].start = 40, b.garrison(true);
-        b.chargeWork(1, Side::Poland);
+        b.chargeWork(1, Side::Second);
         for (int k = 0; k < 120 && b.bunkers[1].state == Bunker::Whole; ++k) b.step();
-        b.fireWork(1, Side::Poland), b.order(1, Order::Move, 4450, 4300, 0), minutes(b, 15);
+        b.fireWork(1, Side::Second), b.order(1, Order::Move, 4450, 4300, 0), minutes(b, 15);
         check(b.bunkers[1].state == Bunker::Prepared && b.companies[0].posts == 3, "a work with our own in it does not go");
         b.order(0, Order::Move, 5200, 4400, 0), minutes(b, 30);
         Battle c = field();
@@ -1268,26 +1268,26 @@ static void mended() {
         for (int k = 0; k < 24; ++k) a.add("Polish rifle company", "p", 1, 2500 + int((s * 977 + uint64_t(k) * 7919) % 9000), 8100 + int((s * 613 + uint64_t(k) * 104729) % 700), 500, 0);
         for (Company& c : a.companies) { for (auto& m : c.ammo) m = 0; c.reserve = 0; }
         Headquarters h;
-        h.name = "d", h.side = Side::Germany, h.battalions = {0}, h.goalX = 8000, h.goalY = 12000, h.automatic = false;
+        h.name = "d", h.side = Side::First, h.battalions = {0}, h.goalX = 8000, h.goalY = 12000, h.automatic = false;
         a.headquarters.push_back(h);
         for (int k = 0; k < 95; ++k) a.step();
         Battle b;
         b.ground = a.ground;
         if (!b.load(a.save())) { ++apart; continue; }
         a.step(), b.step();
-        const Battle x = a.believed(Side::Germany), y = b.believed(Side::Germany);
-        for (const Company& c : x.companies) told += c.side == Side::Poland && !c.gone();
+        const Battle x = a.believed(Side::First), y = b.believed(Side::First);
+        for (const Company& c : x.companies) told += c.side == Side::Second && !c.gone();
         apart += x.hash() != y.hash();
     }
     printf("     staffs of 60 battles and of the same ones loaded: %d enemies on their maps, %d maps differ\n", told, apart);
     check(told > 300 && !apart, "a loaded battle has the same picture of the enemy");
 
     // An enemy nobody has recognised is taken for a man of the army one is at war with, whoever stands on which side.
-    static const struct { Side side; const char *mine, *his; } wars[] = {{Side::Germany, "French rifle company", "Italian rifle company"}, {Side::Poland, "French rifle company", "German rifle company"},
-        {Side::Poland, "Soviet rifle company", "Finnish rifle company"}, {Side::Germany, "German rifle company", "Polish rifle company"}};
+    static const struct { Side side; const char *mine, *his; } wars[] = {{Side::First, "French rifle company", "Italian rifle company"}, {Side::Second, "French rifle company", "German rifle company"},
+        {Side::Second, "Soviet rifle company", "Finnish rifle company"}, {Side::First, "German rifle company", "Polish rifle company"}};
     for (auto& w : wars) {
         Battle b = field(384);
-        const int mine = w.side == Side::Germany ? 0 : 1;
+        const int mine = w.side == Side::First ? 0 : 1;
         b.add(w.mine, "eyes", mine, 6000, 3000, 500, 0);
         for (int k = 0; k < 6; ++k) { const int i = b.add(w.his, "h", 1 - mine, 3000 + 1000 * k, 6000, 500, 0); Company& c = b.companies[size_t(i)]; c.knownX = c.x, c.knownY = c.y, c.knownTick = b.tick, c.knownAs = -1, c.seen = 400; }
         Headquarters h;
@@ -1317,8 +1317,8 @@ static void mended() {
         Bridge br;
         br.id = 7, br.x = 8000, br.y = 6000, br.length = 40;
         b.add({br}), b.span();
-        b.spare(0, own ? Side::Poland : Side::Germany, true), b.prepare(0, Side::Poland);
-        b.fire(0, Side::Poland), b.bridges[0].fuse = b.tick, b.step(), b.step();
+        b.spare(0, own ? Side::Second : Side::First, true), b.prepare(0, Side::Second);
+        b.fire(0, Side::Second), b.bridges[0].fuse = b.tick, b.step(), b.step();
         check((b.bridges[0].state == Bridge::Prepared) == bool(own), own ? "its own holds" : "one side's wish to spare a bridge does not bind the other's charges");
     }
     // The same battle a year later is the same battle.
@@ -1368,7 +1368,7 @@ static void mended() {
             Battle b = field(384);
             b.seed = s;
             b.add("Polish rifle company", "p", 1, 4000, 6000, 500, 0);
-            b.strikes.push_back({Side::Germany, b.tick + 12, 4000, 6000, 20});
+            b.strikes.push_back({Side::First, b.tick + 12, 4000, 6000, 20});
             for (int k = 0; k < 14; ++k) b.companies[0].seen = 1000, b.step();
             written += b.besides[Battle::byBombs].men[1], lost += b.companies[0].start - b.companies[0].men;
         }
@@ -1384,13 +1384,13 @@ static void meetings() {
         b.battalions.push_back(b.battalions[0]), b.battalions.push_back(b.battalions[0]);
         for (int n : {0, 2, 3}) { b.battalions[size_t(n)].name = "b" + std::to_string(n); for (int k = 0; k < 3; ++k) b.add("motorised rifle company", "r", n, 1200 - n * 100, 4800 + 400 * k + 300 * n, 600, 0); }
         if (enemy) for (int k = 0; k < 2; ++k) b.add("Polish rifle company", "p", 1, 5500, 5800 + 400 * k, 500, 500);
-        if (reported) for (Company& c : b.companies) if (c.side == Side::Poland) c.knownX = c.x, c.knownY = c.y, c.knownTick = b.tick, c.knownAs = c.type;
+        if (reported) for (Company& c : b.companies) if (c.side == Side::Second) c.knownX = c.x, c.knownY = c.y, c.knownTick = b.tick, c.knownAs = c.type;
         Headquarters h;
-        h.name = "division", h.side = Side::Germany, h.mission = Mission::Attack, h.goalX = 9000, h.goalY = 6000, h.start = b.tick, h.end = b.tick + 400, h.delay = 20, h.battalions = {0, 2, 3};
+        h.name = "division", h.side = Side::First, h.mission = Mission::Attack, h.goalX = 9000, h.goalY = 6000, h.start = b.tick, h.end = b.tick + 400, h.delay = 20, h.battalions = {0, 2, 3};
         b.headquarters.push_back(h);
         return b;
     };
-    auto attacks = [](const Battle& b, float& off) { int n = 0; off = 1e9f; for (auto& m : b.battalions) for (auto& t : m.plan) if (m.side == Side::Germany && t.mission == Mission::Attack) { ++n; for (auto& c : b.companies) if (c.side == Side::Poland) off = std::min(off, float(std::hypot(c.x / 10.0 - t.x, c.y / 10.0 - t.y))); } return n; };
+    auto attacks = [](const Battle& b, float& off) { int n = 0; off = 1e9f; for (auto& m : b.battalions) for (auto& t : m.plan) if (m.side == Side::First && t.mission == Mission::Attack) { ++n; for (auto& c : b.companies) if (c.side == Side::Second) off = std::min(off, float(std::hypot(c.x / 10.0 - t.x, c.y / 10.0 - t.y))); } return n; };
     float off = 0;
     Battle b = division(false, false);
     int most = 0, there = 0;
@@ -1401,7 +1401,7 @@ static void meetings() {
     b = division(true, true), most = 0;
     float near = 1e9f;
     int shot = 0;
-    for (int k = 0; k < 300; ++k) { b.step(); if (const int n = attacks(b, off)) most = std::max(most, n), near = std::min(near, off); for (auto& c : b.companies) shot += c.fired && c.side == Side::Germany; }
+    for (int k = 0; k < 300; ++k) { b.step(); if (const int n = attacks(b, off)) most = std::max(most, n), near = std::min(near, off); for (auto& c : b.companies) shot += c.fired && c.side == Side::First; }
     check(most > 0 && near < 900, "somebody is reported on the way: the attack goes at him");
     check(shot > 20, "and there is a fight");
     // Told to hold a line eight kilometres off, it marches into it.
@@ -1416,36 +1416,36 @@ static void meetings() {
     b = division(true, true);
     for (int k = 0; k < 3; ++k) b.add("horse artillery battery", "guns", 1, 7000, 5000 + 500 * k, 500, 0);
     for (int k : {0, 1, 2}) { auto& c = b.companies[b.companies.size() - 3 + size_t(k)]; c.arms[0] = 0, c.men = 5; b.events.push_back({b.tick - 200 + k * 30, c.name + " breaks and runs", 1, int(b.companies.size()) - 3 + k}); }
-    check(decided(b, Side::Germany, true).say == "Their guns were silenced by 09:10.", "guns that fell silent are named, with the hour");
-    check(decided(b, Side::Poland, false).say == "Our guns were silenced by 09:10.", "and by the other side as its own");
-    check(decided(b, Side::Germany, false).say == "None of our battalions attacked.", "who did not go in cannot win");
+    check(decided(b, Side::First, true).say == "Their guns were silenced by 09:10.", "guns that fell silent are named, with the hour");
+    check(decided(b, Side::Second, false).say == "Our guns were silenced by 09:10.", "and by the other side as its own");
+    check(decided(b, Side::First, false).say == "None of our battalions attacked.", "who did not go in cannot win");
     {   // Who leads the attack himself is not told that nobody went in, neither while he leads nor when he has let go.
         Battle h = b;
         h.tell(0, Order::Assault, 5500, 6000, 1);
-        check(decided(h, Side::Germany, false).say.find(" attacked") == std::string::npos, "whom he leads himself has gone in");
+        check(decided(h, Side::First, false).say.find(" attacked") == std::string::npos, "whom he leads himself has gone in");
         h.release({0});
         h.battalions[0].held = false;
-        check(!h.companies[0].held && decided(h, Side::Germany, false).say.find(" attacked") == std::string::npos, "and it is remembered when he has given them back");
+        check(!h.companies[0].held && decided(h, Side::First, false).say.find(" attacked") == std::string::npos, "and it is remembered when he has given them back");
     }
-    b.events.push_back({b.tick - 5, "x: fall back to the next line", -1, -1, int(Side::Poland)});
-    const Decided d = standing(b, Side::Germany, b.tick - 10);
+    b.events.push_back({b.tick - 5, "x: fall back to the next line", -1, -1, int(Side::Second)});
+    const Decided d = standing(b, Side::First, b.tick - 10);
     check(d.turns == Decided::Line && d.lineTheirs && d.lineAt == b.tick - 5 && !d.placeOurs, "a line given up is said while the battle goes on");
     {   // One rule for who has the place: who stands on it against one still strong has not won it.
         Battle h = division(true, true);
-        for (auto& c : h.companies) if (c.side == Side::Germany) c.x = 90000, c.y = 60000;
+        for (auto& c : h.companies) if (c.side == Side::First) c.x = 90000, c.y = 60000;
         for (int k = 0; k < 9; ++k) h.add("Polish rifle company", "far", 1, 2000, 2000 + 300 * k, 500, 0);
-        Decided at = standing(h, Side::Germany, h.tick - 1, 0);
-        check(stands(h, Side::Germany) && !won(h, h.headquarters[0]) && at.stands && !at.placeOurs && at.turns & Decided::Stand && !(at.turns & Decided::Place), "on the place, and he is still too strong: it is not said to be ours");
-        for (auto& c : h.companies) if (c.side == Side::Poland) c.cohesion = 200;
-        at = standing(h, Side::Germany, h.tick - 1, 0);
+        Decided at = standing(h, Side::First, h.tick - 1, 0);
+        check(stands(h, Side::First) && !won(h, h.headquarters[0]) && at.stands && !at.placeOurs && at.turns & Decided::Stand && !(at.turns & Decided::Place), "on the place, and he is still too strong: it is not said to be ours");
+        for (auto& c : h.companies) if (c.side == Side::Second) c.cohesion = 200;
+        at = standing(h, Side::First, h.tick - 1, 0);
         check(won(h, h.headquarters[0]) && at.placeOurs && at.his && !(at.turns & Decided::Stand), "he is broken: now it is");
         // Two divisions, each its own place.
         Headquarters o = h.headquarters[0];
         o.name = "other", o.goalX = 2000, o.goalY = 9000, o.battalions = {};
         h.headquarters.push_back(o);
-        check(!(standing(h, Side::Germany, h.tick - 1, 1).turns & (Decided::Place | Decided::Stand)), "the place of one division is not the other's");
+        check(!(standing(h, Side::First, h.tick - 1, 1).turns & (Decided::Place | Decided::Stand)), "the place of one division is not the other's");
     }
-    check(!(standing(b, Side::Germany, b.tick - 1).turns & Decided::Line), "but not one from before he came");
+    check(!(standing(b, Side::First, b.tick - 1).turns & Decided::Line), "but not one from before he came");
 }
 
 // What he answers goes where the answer said.
@@ -1454,14 +1454,14 @@ static void answers() {
     b.tick = 9 * 60;
     for (int n = 2; n < 5; ++n) { b.battalions.push_back(b.battalions[0]); for (int k = 0; k < 3; ++k) b.add("motorised rifle company", "r", n, 1500, 3000 + 1500 * (n - 2) + 300 * k, 600, 0); }
     b.add("Polish rifle company", "p", 1, 5000, 4000, 500, 500), b.add("Polish rifle company", "q", 1, 5000, 7500, 500, 500);
-    for (Company& c : b.companies) if (c.side == Side::Poland) c.knownX = c.x, c.knownY = c.y, c.knownTick = b.tick, c.knownAs = c.type;
+    for (Company& c : b.companies) if (c.side == Side::Second) c.knownX = c.x, c.knownY = c.y, c.knownTick = b.tick, c.knownAs = c.type;
     Headquarters h;
-    h.name = "division", h.side = Side::Germany, h.mission = Mission::Attack, h.goalX = 9000, h.goalY = 6000, h.start = b.tick, h.end = b.tick + 400, h.battalions = {2, 3, 4};
+    h.name = "division", h.side = Side::First, h.mission = Mission::Attack, h.goalX = 9000, h.goalY = 6000, h.start = b.tick, h.end = b.tick + 400, h.battalions = {2, 3, 4};
     b.headquarters.push_back(h);
     int32_t at[2] = {}, other[2] = {};
     const Option one = b.everybody(0, 0, at), two = b.everybody(0, 1, other);
     check(one.tasks.size() == 3 && two.tasks.size() == 3 && std::hypot(at[0] - other[0], at[1] - other[1]) > 1800, "three battalions, and two places to choose from");
-    for (Company& c : b.companies) if (c.side == Side::Poland) c.knownTick = -1;       // meanwhile the reports are gone
+    for (Company& c : b.companies) if (c.side == Side::Second) c.knownTick = -1;       // meanwhile the reports are gone
     b.battalions[2].held = true;
     const auto go = b.throwIn(0, other[0], other[1], {2, 3});
     check(go == std::vector<int>{3} && !b.battalions[3].plan.empty() && std::hypot(b.battalions[3].plan.back().x - other[0], b.battalions[3].plan.back().y - other[1]) < 600, "who is still free goes to the place that was named, and nobody else goes");
@@ -1481,14 +1481,14 @@ static void hands() {
         for (int n : {1, 2}) b.battalions[size_t(n)].plan = {{b.tick, Mission::Hold, 6000, n == 1 ? 5600 : 9400, 0, 0, 1200, 0}};
         b.battalions[3].plan = {{b.tick, spare ? Mission::Reserve : Mission::Hold, 8000, 5600, 0, 0, 1200, 0}};
         Headquarters h;
-        h.name = "division", h.side = Side::Poland, h.mission = Mission::Hold, h.goalX = 9000, h.goalY = 5600, h.lines = {{6000, 4000, 6000, 10500}, {8500, 4000, 8500, 10500}}, h.battalions = {1, 2, 3}, h.look = b.tick + 5000;
+        h.name = "division", h.side = Side::Second, h.mission = Mission::Hold, h.goalX = 9000, h.goalY = 5600, h.lines = {{6000, 4000, 6000, 10500}, {8500, 4000, 8500, 10500}}, h.battalions = {1, 2, 3}, h.look = b.tick + 5000;
         for (int n : h.battalions) b.battalions[size_t(n)].hq = 0, b.battalions[size_t(n)].delay = 5;
         b.headquarters.push_back(h);
         b.step();
         return b;
     };
     auto shake = [](Battle& b) {                                // they lie stopped before the line, seen by everybody
-        for (Company& c : b.companies) if (c.side == Side::Germany) c.seen = 900, c.knownX = c.x, c.knownY = c.y, c.knownTick = b.tick, c.knownAs = c.type, c.state = State::Stalled, c.suppression = 600, c.cohesion = 560, c.men = 70;
+        for (Company& c : b.companies) if (c.side == Side::First) c.seen = 900, c.knownX = c.x, c.knownY = c.y, c.knownTick = b.tick, c.knownAs = c.type, c.state = State::Stalled, c.suppression = 600, c.cohesion = 560, c.men = 70;
         b.changed();
     };
     auto says = [](const Battle& b, const char* end) { int n = 0; for (auto& e : b.events) n += e.text.ends_with(end); return n; };
@@ -1514,7 +1514,7 @@ static void hands() {
     // Where one has run and he is near.
     b = held(true, true);
     for (int i : b.battalions[1].companies) b.companies[size_t(i)].cohesion = 60, b.companies[size_t(i)].state = State::Routed;
-    for (int k = 0; k < 8; ++k) { for (Company& q : b.companies) if (q.side == Side::Germany) q.seen = 900, q.knownX = q.x, q.knownY = q.y, q.knownTick = b.tick, q.knownAs = q.type; b.changed(), b.step(); }
+    for (int k = 0; k < 8; ++k) { for (Company& q : b.companies) if (q.side == Side::First) q.seen = 900, q.knownX = q.x, q.knownY = q.y, q.knownTick = b.tick, q.knownAs = q.type; b.changed(), b.step(); }
     check(says(b, " goes into the gap") + says(b, " closes the gap") + says(b, " lie stopped") == 1, "where a company has run somebody from behind the line goes into the gap");
 
     // At any cost.
@@ -1545,7 +1545,7 @@ static void hands() {
     Option other;
     other.name = "behind counter-attacks", other.tasks = {{3, Task{b.tick + 30, Mission::Attack, 5400, 7000, 6500, 7000, 900, b.tick + 130, false, 0}}};
     b.headquarters[0].options = {other}, b.headquarters[0].step = Headquarters::Telling, b.headquarters[0].look = b.tick + 2;
-    b.fires.push_back({Side::Poland, b.tick + 10, b.tick + 30, 5000, 8000, false, -1, true}), b.fires.push_back({Side::Poland, b.tick + 10, b.tick + 30, 5000, 9000, false, 0});
+    b.fires.push_back({Side::Second, b.tick + 10, b.tick + 30, 5000, 8000, false, -1, true}), b.fires.push_back({Side::Second, b.tick + 10, b.tick + 30, 5000, 9000, false, 0});
     check(b.sendIn(0, 9000, 9000, 3).battalion == 3, "sent to a place where nobody is");
     for (int k = 0; k < 5; ++k) b.step();
     check(b.told(3) && std::none_of(b.battalions[3].plan.begin(), b.battalions[3].plan.end(), [](const Task& t) { return t.mission == Mission::Attack; }), "it goes there, and not where its staff was about to send it");
@@ -1553,7 +1553,7 @@ static void hands() {
     // Broken off, and put off.
     b = held(false, true);
     Headquarters g = b.headquarters[0];
-    g.name = "attackers", g.side = Side::Germany, g.mission = Mission::Attack, g.battalions = {0}, g.start = b.tick, g.end = b.tick + 600, g.lines.clear();
+    g.name = "attackers", g.side = Side::First, g.mission = Mission::Attack, g.battalions = {0}, g.start = b.tick, g.end = b.tick + 600, g.lines.clear();
     b.battalions[0].hq = 1, b.headquarters.push_back(g);
     const int start = b.tick + 60;
     b.battalions[0].plan = {{start, Mission::Attack, 6000, 5600, 4500, 5600, 900, start + 100, false, 1}};
@@ -1572,7 +1572,7 @@ static void hands() {
     b.add("105 mm battery", "guns", 4, 9500, 6000, 500, 0);
     b.headquarters[0].battalions.push_back(4);
     for (int k = 0; k < 6; ++k) b.add("German rifle company", "m", 0, 4600 + 60 * k, 7600, 500, 0);
-    for (int k = 0; k < 25; ++k) { for (Company& q : b.companies) if (q.side == Side::Germany) q.seen = 900, q.knownX = q.x, q.knownY = q.y, q.knownTick = b.tick, q.knownAs = q.type; b.changed(), b.step(); }
+    for (int k = 0; k < 25; ++k) { for (Company& q : b.companies) if (q.side == Side::First) q.seen = 900, q.knownX = q.x, q.knownY = q.y, q.knownTick = b.tick, q.knownAs = q.type; b.changed(), b.step(); }
     check(says(b, " thickest mass") >= 1 && !b.fires.empty() && std::hypot(b.fires[0].x - 4750, b.fires[0].y - 7600) < 500, "five companies in one place draw every gun in reach");
     // Who fires on from one place is found by their guns; a few minutes tell nobody anything.
     b = held(true, true);
@@ -1581,7 +1581,7 @@ static void hands() {
     const int loud = b.add("horse artillery battery", "ours", 5, 7500, 9000, 500, 0);
     int early = 0, most = 0;
     for (int k = 0; k < 60; ++k) {
-        if (k == 20) b.fires.push_back({Side::Poland, b.tick, b.tick + 40, 2500, 7000});
+        if (k == 20) b.fires.push_back({Side::Second, b.tick, b.tick + 40, 2500, 7000});
         b.step();
         (k < 30 ? early : most) = std::max<int>(k < 30 ? early : most, b.companies[size_t(loud)].seen);
     }

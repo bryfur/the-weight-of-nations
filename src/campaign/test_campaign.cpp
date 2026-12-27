@@ -203,7 +203,7 @@ int main(int, char** argv) {
             w.bridges = {b};
             const size_t had = w.events.size();
             sim::Bridge there;
-            there.id = 5, there.state = sim::Bridge::Blown, there.since = w.hour * 60 + 5, there.by = sim::Side::Poland, there.known = 2;
+            there.id = 5, there.state = sim::Bridge::Blown, there.since = w.hour * 60 + 5, there.by = sim::Side::Second, there.known = 2;
             w.giveBack({there}, 0, 0, 1, 2, false);
             int heard = 0;
             for (size_t i = had; i < w.events.size(); ++i) heard += w.hears(1, w.events[i]);
@@ -238,7 +238,7 @@ int main(int, char** argv) {
         const std::vector<uint8_t> camp = [&] { std::vector<uint8_t> v(c.nations.size(), 0); v[2] = 1; return v; }();
         std::vector<sim::Bridge> to(1);
         to[0].id = 5, c.lend(to, camp);
-        check(to[0].state == sim::Bridge::Blown && to[0].by == sim::Side::Poland && to[0].known == 2, "a battle begins there: his side does not know what the war has not told him (94)", to[0].known);
+        check(to[0].state == sim::Bridge::Blown && to[0].by == sim::Side::Second && to[0].known == 2, "a battle begins there: his side does not know what the war has not told him (94)", to[0].known);
         c.bridges[0].told = true, to[0] = {}, to[0].id = 5, c.lend(to, camp);
         check(to[0].known == 3, "    and knows what it has", to[0].known);
         c.nations[2].foes = was2, c.nations[3].foes = was3;
@@ -252,7 +252,7 @@ int main(int, char** argv) {
         c.bridges = {b}, c.player = 2;
         const std::vector<uint8_t> camp = [&] { std::vector<uint8_t> v(c.nations.size(), 0); v[2] = 1; return v; }();
         sim::Bridge there;
-        there.id = 5, there.state = sim::Bridge::Prepared, there.by = sim::Side::Poland, there.since = b.since, there.spared = 2;
+        there.id = 5, there.state = sim::Bridge::Prepared, there.by = sim::Side::Second, there.since = b.since, there.spared = 2;
         Campaign free = c;
         c.giveBack({there}, 0, 0, 1, 2, false);
         std::vector<sim::Bridge> to(1);

@@ -3,7 +3,7 @@
 // long a small war lasts are guessed here, in plain sight; what they were guessed after is said beside them. In the game the campaign and the
 // economy take their place. So months that come out of this world prove little; what governments answer to a move uses none of the dates in it.
 #pragma once
-#include "states.hpp"
+#include "states/states.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>

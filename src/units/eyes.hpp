@@ -52,6 +52,6 @@ private:
     static int64_t cell(double x, double y) { return int64_t(std::floor(x / kCell)) << 32 ^ (int64_t(std::floor(y / kCell)) & 0xffffffff); }
     std::unordered_map<int64_t, std::vector<std::pair<double, double>>> at_;
     std::shared_ptr<const sim::Battle> weather_;
-    sim::Side ours_ = sim::Side::Germany;
+    sim::Side ours_ = sim::Side::First;
 };
 }  // namespace units

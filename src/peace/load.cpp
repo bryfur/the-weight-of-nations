@@ -1,5 +1,5 @@
 // Reads data/peace/*.tsv: the only part of this library that touches files.
-#include "peace.hpp"
+#include "peace/peace.hpp"
 #include "states/table.hpp"
 #include <map>
 

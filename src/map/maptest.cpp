@@ -1,8 +1,8 @@
 // Checks the map file against itself: neighbours agree along their edges, generated tiles sit on stored ones,
 // known places are at the right height, and the projection inverts. Prints the cost of loading a tile.
-#include "world.hpp"
+#include "map/world.hpp"
 #include "calendar.hpp"
-#include "parts.hpp"
+#include "map/parts.hpp"
 #include <memory>
 #include <map>
 #include <algorithm>

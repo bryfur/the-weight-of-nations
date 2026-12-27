@@ -1,4 +1,4 @@
-#include "fire.hpp"
+#include "sound/fire.hpp"
 #include "physics/flight.hpp"
 #include <algorithm>
 #include <cmath>
@@ -48,7 +48,7 @@ template <class B> int told(const B& b, int company, int slot) {
 float share(double times) { return times > 1 ? float(std::pow(times, -0.45)) : 1.0f; }
 bool small(Arm a) { return a <= Arm::AtRifle; }
 
-Arm armOf(const Weapon& w, Side side, const char* vehicle) { return armOf(w, side == Side::Germany ? "Germany" : "Poland", vehicle); }
+Arm armOf(const Weapon& w, Side side, const char* vehicle) { return armOf(w, side == Side::First ? "Germany" : "Poland", vehicle); }
 Arm armOf(const Weapon& w, const std::string& country, const char* vehicle) {
     auto has = [&](const char* s) { return std::strstr(w.name, s) != nullptr; };
     // Whose machine gun it is: the MG 34 runs half as fast again as the others; those of France, Italy and Spain are the slowest.
@@ -78,7 +78,7 @@ void fire(const Battle& before, const Battle& now, int index, std::vector<Shot>&
     const int from = before.seconds(), to = now.seconds();
     if (!c.fired || to <= from) return;
     const CompanyType& ty = types[c.type];
-    const std::string country = !of.empty() ? of : c.side == Side::Germany ? "Germany" : "Poland";
+    const std::string country = !of.empty() ? of : c.side == Side::First ? "Germany" : "Poland";
     const float fx = float(c.faceX) / 1000, fy = float(c.faceY) / 1000;
 
     // The target, or else somewhere ahead.

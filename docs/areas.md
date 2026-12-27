@@ -1,5 +1,7 @@
 # Who owns what
 
+Shared simulation, graphics and runtime sources now live in [Strategikon](https://github.com/bryfur/strategikon). For paths below that moved, check the same area in the engine. See [areas.cmake](../src/areas.cmake) for how game and engine sources are combined.
+
 The game is built in areas that can be worked on at the same time. Each area owns its folders. Changing a file that
 belongs to another area, or a shared one, is allowed only when nothing else works; keep it to a few lines and say so in
 the commit message.

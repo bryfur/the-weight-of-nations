@@ -1,8 +1,8 @@
 // sealanes OUT: the bends of every way of data/navy/oceans.tsv whose straight line over the ball would go ashore, found on the shores of the globe (WW2_DATA/world.globe, twenty kilometres fine): data/navy/ocean_lanes.tsv.
 // To be run again whenever a row of oceans.tsv changes. Some seconds.
 #include "map/globe.hpp"
-#include "navy.hpp"
-#include "net.hpp"
+#include "navy/navy.hpp"
+#include "navy/net.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

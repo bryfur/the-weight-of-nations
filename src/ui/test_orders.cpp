@@ -15,7 +15,7 @@ static std::unique_ptr<Battle> field() {                        // 12.8 km of op
     b->ground.height.assign(n, 0), b->ground.cover.assign(n, Open), b->ground.edge.assign(n, None);
     b->tick = 300;
     Battalion a;
-    a.name = "I./Test", a.side = Side::Germany;
+    a.name = "I./Test", a.side = Side::First;
     a.plan = {{400, Mission::Attack, 6000, 3000, 3500, 3000, 1000, 520}, {700, Mission::Reserve, 3000, 3000, 0, 0, 1000, 0}};
     b->battalions.push_back(a);
     for (int i = 0; i < 3; ++i) b->add("motorised rifle company", std::to_string(i + 1), 0, 2000, 2600 + 300 * i, 500, 0);
@@ -92,7 +92,7 @@ int main() {
         auto p = field();
         Battle& b = *p;
         Battalion second;
-        second.name = "II./Test", second.side = Side::Germany;
+        second.name = "II./Test", second.side = Side::First;
         b.battalions.push_back(second);
         int c = b.add("motorised rifle company", "6", 1, 2000, 5000, 500, 0);
         Cue q;
@@ -108,7 +108,7 @@ int main() {
         auto p = field();
         Battle& b = *p;
         Battalion foe;
-        foe.name = "Foe", foe.side = Side::Poland;
+        foe.name = "Foe", foe.side = Side::Second;
         b.battalions.push_back(foe);
         int e = b.add("uhlan squadron", "E", 1, 4000, 6000, 500, 0);
         Cue q;
@@ -144,7 +144,7 @@ int main() {
         auto p = field();
         Battle& b = *p;
         Battalion his;
-        his.name = "Theirs", his.side = Side::Poland;
+        his.name = "Theirs", his.side = Side::Second;
         b.battalions.push_back(his);
         const int gun = b.add("German anti-tank company", "guns", 1, 3000, 3000, 500, 500);
         b.companies[size_t(gun)].seen = 700;

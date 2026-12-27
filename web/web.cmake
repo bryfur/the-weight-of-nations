@@ -8,13 +8,16 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(PORT "/home/bryan/ww2-data/web/emdawn/emdawnwebgpu_pkg/emdawnwebgpu.port.py" CACHE FILEPATH "Dawn's bindings for Emscripten")
 set(HOST "" CACHE PATH "native build folder with wgsl_h/")
 
+FetchContent_MakeAvailable(strategikon)
 include(src/zstd.cmake)
 set(OUR_FLAGS -Wall -Wextra -Wno-missing-field-initializers)
 include(src/areas.cmake)
 
-file(GLOB WEB CONFIGURE_DEPENDS src/render/webgpu/*.cpp src/web/*.cpp)
+file(GLOB WEB CONFIGURE_DEPENDS src/web/*.cpp)
 list(FILTER WEB EXCLUDE REGEX "/main_[^/]*\\.cpp$")
 add_executable(ww2 ${APP} ${WEB})
+strategikon_renderer(ww2 webgpu)
+strategikon_browser_files(ww2)
 target_include_directories(ww2 PRIVATE src ${HOST}/wgsl_h ${stb_SOURCE_DIR})
 target_compile_options(ww2 PRIVATE ${OUR_FLAGS} --use-port=${PORT})
 target_link_libraries(ww2 PRIVATE ${AREAS} SDL3::SDL3)
@@ -26,7 +29,8 @@ target_link_options(ww2 PRIVATE --use-port=${PORT} -lidbfs.js
 set_target_properties(ww2 PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/web)
 
 # For node: the war without a window. Files come straight from the disk.
-add_executable(hashes src/web/main_hashes.cpp src/web/source.cpp)
+add_executable(hashes src/web/main_hashes.cpp)
+strategikon_browser_files(hashes)
 target_link_libraries(hashes PRIVATE ${AREAS})
 target_link_options(hashes PRIVATE -sPROXY_TO_PTHREAD -sEXIT_RUNTIME=1 -sPTHREAD_POOL_SIZE=8 -sSTACK_SIZE=8MB -sDEFAULT_PTHREAD_STACK_SIZE=2MB
   -sINITIAL_MEMORY=256MB -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sENVIRONMENT=node,worker -sNODERAWFS)

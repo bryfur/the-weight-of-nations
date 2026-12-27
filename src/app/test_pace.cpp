@@ -104,7 +104,7 @@ int main() {
     }
     {                                                           // dive bombers through a zoom out: never a jump once they dive
         Reel r;
-        sound::Raid raid{0, 0, 300, 0, 0, 600, 12, sim::Side::Germany, sound::Raid::Hits};
+        sound::Raid raid{0, 0, 300, 0, 0, 600, 12, sim::Side::First, sound::Raid::Hits};
         double game = 600 * 60 - 200, was[12] = {}, seen[12] = {}, jump = 0, back = 0, ghost = 0;
         for (int i = 0; i < 60 * 90; ++i) {
             const double times = 3 + 7 * (0.5 + 0.5 * std::sin(i * 0.02));

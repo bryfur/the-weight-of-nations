@@ -475,7 +475,7 @@ def main():
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     lib = a.work + "/kernels.so"
     subprocess.check_call(["g++", "-std=c++20", "-O3", "-march=native", "-shared", "-fPIC", "-o", lib,
-                           HERE + "/kernels.cpp", "-lzstd"])
+                           "-I" + subprocess.check_output([HERE + "/../dev/engine"], text=True).strip() + "/src", HERE + "/kernels.cpp", "-lzstd"])
     os.environ["WW2_KERNELS"] = lib
     # Blocks that touch the map's extent.
     side = ROOT / 64

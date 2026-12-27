@@ -1,8 +1,8 @@
 // Sets the blocks of the Maginot line's works on the land of the map: writes data/map/ouvrages.tsv, in the columns of data/map/harbours.tsv, from data/oob/positions_forts_1940-05-10.tsv.
-//   tools/dev/run bash -c 'B=/home/bryan/ww2-data/build-map; g++ -std=c++20 -O2 -Isrc -Isrc/map tools/map/ouvrages.cpp $B/libworldmap.a $B/libmaths.a -lzstd -o out/ouvrages && out/ouvrages /home/bryan/ww2-data/map44'
+//   tools/dev/run tools/map/compile ouvrages out/ouvrages
 // Known: where each work was, to some 200 m, and its guns. By a rule of ours: how many blocks, which, and the place of each. Fighting blocks stand on high ground towards the enemy, some 60 m or
 // more apart; the two entrances of a great work lie 450 to 900 m behind, lower, in a wood where there is one; rails and wire run before the blocks and leave the roads free.
-#include "world.hpp"
+#include "map/world.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <fstream>

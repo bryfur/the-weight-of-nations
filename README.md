@@ -26,12 +26,18 @@ It is being built, and changes every day. The map data (several gigabytes) is no
 
 ## Strategikon
 
-The supreme command uses [Strategikon](https://github.com/bryfur/strategikon)
-to allocate forces. The game supplies doctrine, theatre priorities and travel
-costs. CMake fetches a pinned engine revision for native and browser builds.
-To develop both projects side by side, pass
-`-DFETCHCONTENT_SOURCE_DIR_STRATEGIKON=/absolute/path/to/strategikon`
-when configuring CMake.
+[Strategikon](https://github.com/bryfur/strategikon) supplies the simulation
+clock, map, route search, combat, economic and diplomatic systems, command
+planner, save primitives, renderer and audio mixer. This repository owns the
+WWII campaigns, historical inputs, policy, content adapters, screens and tools.
+[The area definitions](src/areas.cmake) connect the two.
+
+Native and browser builds fetch a pinned engine commit. To edit the engine
+alongside the game, configure CMake with
+`-DFETCHCONTENT_SOURCE_DIR_STRATEGIKON=/absolute/path/to/strategikon`.
+For standalone tools set `STRATEGIKON_DIR` to that same checkout.
+Run `tools/dev/engine` to see which engine directory the tools resolve.
+
 
 ## Read more
 

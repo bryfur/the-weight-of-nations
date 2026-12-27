@@ -1,11 +1,11 @@
 // A start at sea out of the text files: what each of them holds stands at its head.
 #include "calendar.hpp"
 #include "kin.hpp"
-#include "kinds.hpp"
+#include "navy/kinds.hpp"
 #include "map/weather.hpp"
 #include "map/world.hpp"
-#include "navy.hpp"
-#include "table.hpp"
+#include "navy/navy.hpp"
+#include "navy/table.hpp"
 #include <cmath>
 #include <filesystem>
 #include <map>

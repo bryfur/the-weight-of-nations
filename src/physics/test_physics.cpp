@@ -1,11 +1,11 @@
 // What docs/physics.md claims, as far as it needs neither map nor graphics card.
-#include "drive.hpp"
-#include "earth.hpp"
-#include "flight.hpp"
-#include "going.hpp"
-#include "harm.hpp"
-#include "mark.hpp"
-#include "ride.hpp"
+#include "physics/drive.hpp"
+#include "physics/earth.hpp"
+#include "physics/flight.hpp"
+#include "physics/going.hpp"
+#include "physics/harm.hpp"
+#include "physics/mark.hpp"
+#include "physics/ride.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>

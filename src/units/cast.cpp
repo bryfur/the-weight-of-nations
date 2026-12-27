@@ -81,7 +81,7 @@ Kit kitOf(int type, sim::Side side) {
     for (int g = 0; g < sim::kKinds; ++g) if (t.vehicles[g].vehicle >= 0) if (const sim::Vehicle& v = sim::vehicles[t.vehicles[g].vehicle]; true) k.vehicles.push_back({v.like ? v.like : v.name, t.vehicles[g].count, g});
     bool soviet = has(k.name, "Soviet");                        // the battle has only two sides; the third army is known by its things
     for (auto& v : k.vehicles) soviet |= v.name.rfind("T-", 0) == 0 || v.name.rfind("BT-", 0) == 0 || v.name.rfind("BA-", 0) == 0;
-    k.nation = soviet ? Soviet : side == sim::Side::Germany ? German : Polish;
+    k.nation = soviet ? Soviet : side == sim::Side::First ? German : Polish;
     return k;
 }
 

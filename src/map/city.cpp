@@ -3,7 +3,7 @@
 //
 // Real: the streets, and roughly where which kind of quarter was. Invented: every house. The blocks are found from the streets: every bend and crossing
 // is a node, and a house front runs along the left side of a street from one corner to the next, cut into as many houses as fit without a gap.
-#include "world.hpp"
+#include "map/world.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>

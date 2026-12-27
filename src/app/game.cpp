@@ -1,3 +1,4 @@
+#include <strategikon/clock.hpp>
 #include "game.hpp"
 #include <algorithm>
 #include <chrono>
@@ -203,22 +204,21 @@ void Game::advance(double real) {
     // Where he lets it run on to the next event the calendar is what he looks at: then three quarters, and 24 ms.
     const bool on = pace.run > pace.kWish[1][3];
     auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(on ? std::max(24000, int(std::min(real, 0.2) * 750000)) : std::max(8000, int(real * 500000)));
-    for (;;) {
-        const double span = span_ / 60.0;
-        if (fraction_ * span + left < span) { fraction_ += left / span; break; }
-        left -= (1 - fraction_) * span, fraction_ = 1;
-        if (now_ && seconds_ == stopAt * 60 && stopped_ != stopAt) { stopped_ = stopAt, paused = true; break; }
-        // Nobody can follow a beat when a minute takes less than a second.
-        const int to = speed > 1 ? (seconds_ / 60 + 1) * 60 : seconds_ + 10;
-        if (runner) { if (!runner(to)) break; }                 // divisions are being placed: what is shown stands still for a moment
-        else if (now_) { *before_ = *now_; if (speed > 1) now_->step(); else now_->pulse(); }
-        span_ = to - seconds_, seconds_ = to, fraction_ = 0;
-        if (now_) for (auto& f : onBeat) f(*before_, *now_);
-        if (now_ && to % 60 == 0) for (auto& f : onMinute) f(*before_, *now_);
-        if (pace.run > 0) for (auto& f : onRun) f();
-        if (paused) break;                                      // something has happened that the player wants to see
-        if (std::chrono::steady_clock::now() > until) left = std::min(left, 0.999 * span_ / 60);
-    }
+    strategikon::advance(seconds_, span_, fraction_, left,
+        [&](int at) { return speed > 1 ? (at / 60 + 1) * 60 : at + 10; },
+        [&](int to) {
+            if (now_ && seconds_ == stopAt * 60 && stopped_ != stopAt) { stopped_ = stopAt, paused = true; return false; }
+            if (runner) return runner(to);
+            if (now_) { *before_ = *now_; if (speed > 1) now_->step(); else now_->pulse(); }
+            return true;
+        },
+        [&](int to) {
+            if (now_) for (auto& f : onBeat) f(*before_, *now_);
+            if (now_ && to % 60 == 0) for (auto& f : onMinute) f(*before_, *now_);
+            if (pace.run > 0) for (auto& f : onRun) f();
+            return !paused;
+        },
+        [&] { return std::chrono::steady_clock::now() > until; });
     if (table_) stands[0].between = float(fraction_);
     reel.run(minutes() * 60, speed * 60);
 }

@@ -7,7 +7,7 @@
 #include "director.hpp"
 #include "ground.hpp"
 #include "scenario/mokra.hpp"
-#include "synth.hpp"
+#include "sound/synth.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -320,7 +320,7 @@ template <class S> void raidHoldsCourse(const sim::Battle& any, S s) {
     if constexpr (requires { s.picked; }) {
         sim::Battle a = any;
         a.strikes.clear(), a.bombed.clear();
-        s = S{sim::Side::Germany, a.tick + 12, 5000, 5000, 6}, a.strikes = {s};
+        s = S{sim::Side::First, a.tick + 12, 5000, 5000, 6}, a.strikes = {s};
         std::vector<Raid> raids;
         app::Reel reel;
         float most = 0;
@@ -543,7 +543,7 @@ int main(int argc, char** argv) {
         Stage raid{few, st.now, st.before, st.scene, 0};
         for (sim::Battle* b : {&raid.now, &raid.before}) { for (auto& c : b->companies) c.men = 0, c.fired = false, c.state = sim::State::Gone; b->bombed.clear(); }
         const double empty = measure(raid.run(60, 1, false, mx, my, 700, 0, here, nothing)).peak;
-        raid.now.bombed.push_back({sim::Side::Germany, raid.now.tick, int32_t(mx - st.scene.x), int32_t(my - st.scene.y), 6});
+        raid.now.bombed.push_back({sim::Side::First, raid.now.tick, int32_t(mx - st.scene.x), int32_t(my - st.scene.y), 6});
         Measure r = measure(raid.run(60, 1, false, mx, my, 700, 0, here, nothing));
         check(empty < 1e-4 && r.peak > 0.1 && r.peak <= 0.9701, "six dive bombers: peak", db(r.peak), "dBFS");
     }

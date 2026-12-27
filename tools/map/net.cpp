@@ -1,5 +1,5 @@
 // Turn today's OpenStreetMap network into the roads and rivers of 1939, as far as a program can.
-//     g++ -O2 -std=c++20 net.cpp ../../src/map/world.cpp -lzstd -o net
+//     tools/map/compile net net
 //     [WW2_CHART=asia] net PICKED europe.map europe.vec MOTORWAYS.txt OUT.net THREADS TOWNS.tsv BRIDGES.tsv
 //
 // 1. Motorways, slip roads and dated later roads go; the Autobahn and autostrade of 1939 come from OpenHistoricalMap.
@@ -12,8 +12,8 @@
 //    roads that no such route needs go.
 // 7. Rivers get a width: a tag, the land cover, or the length of all streams above.
 // Numbers marked "tuned" were set by eye on Poland, Germany, France and England; they have no other source.
-#include "../../src/map/net.hpp"
-#include "../../src/map/world.hpp"
+#include "map/net.hpp"
+#include "map/world.hpp"
 #include "osm.hpp"
 #include <array>
 #include <atomic>

@@ -37,6 +37,10 @@ FetchContent_Declare(VulkanHeaders GIT_REPOSITORY https://github.com/KhronosGrou
 FetchContent_Declare(volk GIT_REPOSITORY https://github.com/zeux/volk GIT_TAG vulkan-sdk-1.4.370.0 GIT_SHALLOW ON SYSTEM)
 FetchContent_Declare(vma GIT_REPOSITORY https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator GIT_TAG v3.5.0 GIT_SHALLOW ON SYSTEM)
 FetchContent_Declare(stb GIT_REPOSITORY https://github.com/nothings/stb GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7 SYSTEM)
+FetchContent_Declare(strategikon
+  GIT_REPOSITORY https://github.com/bryfur/strategikon.git
+  GIT_TAG a8d6edd09ea42777cfeeecca6207d19ee2cb9722)
+add_compile_definitions(STRATEGIKON_EPOCH_YEAR=1936)
 if(EMSCRIPTEN)                                  # for a browser: docs/webgpu.md, tools/dev/build-web
   include(web/web.cmake)
   return()
@@ -48,34 +52,17 @@ else()
   set(DESKTOP_VULKAN ON)
 endif()
 option(WW2_VULKAN "build out/ww2, the game drawn through Vulkan" ${DESKTOP_VULKAN})
-FetchContent_MakeAvailable(SDL3 stb)
+FetchContent_MakeAvailable(SDL3 stb strategikon)
 if(WW2_VULKAN)
   FetchContent_MakeAvailable(VulkanHeaders volk vma)
 endif()
 
-# Shaders become headers holding SPIR-V, so the game is a single file plus its data.
 if(NOT APPLE)
   find_program(GLSLANG glslangValidator REQUIRED)
 endif()
-# Sources are found by folder, so adding a file never touches this one.
-file(GLOB SHARED CONFIGURE_DEPENDS shaders/*.glsl)
-file(GLOB SHADERS RELATIVE ${CMAKE_SOURCE_DIR}/shaders CONFIGURE_DEPENDS shaders/*.vert shaders/*.frag shaders/*.comp)
-set(SPV ${CMAKE_BINARY_DIR}/spv)
-file(MAKE_DIRECTORY ${SPV})
-foreach(s ${SHADERS})
-  string(REPLACE "." "_" n ${s})
-  add_custom_command(OUTPUT ${SPV}/${n}.h
-    COMMAND ${GLSLANG} -V --target-env vulkan1.3 -I${CMAKE_SOURCE_DIR}/shaders --vn ${n} -o ${SPV}/${n}.h ${CMAKE_SOURCE_DIR}/shaders/${s}
-    DEPENDS shaders/${s} ${SHARED} VERBATIM)
-  list(APPEND SPV_H ${SPV}/${n}.h)
-endforeach()
-
-foreach(s terrain terrain_dug things)          # the same vertices, seen from the sun
-  add_custom_command(OUTPUT ${SPV}/${s}_shadow.h
-    COMMAND ${GLSLANG} -V --target-env vulkan1.3 -DSHADOW -I${CMAKE_SOURCE_DIR}/shaders --vn ${s}_shadow -o ${SPV}/${s}_shadow.h ${CMAKE_SOURCE_DIR}/shaders/${s}.vert
-    DEPENDS shaders/${s}.vert ${SHARED} VERBATIM)
-  list(APPEND SPV_H ${SPV}/${s}_shadow.h)
-endforeach()
+if(WW2_VULKAN)
+  strategikon_shaders(vulkan "${CMAKE_CURRENT_SOURCE_DIR}/shaders")
+endif()
 
 # Our own code, watched while it runs: tools/dev/asan. "address,undefined" or "thread".
 set(WW2_SANITIZE "" CACHE STRING "sanitizers for our own code")
@@ -129,8 +116,8 @@ else()
   set(OWN_RUNTIME -static-libstdc++ -static-libgcc)
 endif()
 if(WW2_VULKAN)
-  file(GLOB VULKAN CONFIGURE_DEPENDS src/render/vulkan/*.cpp)
-  add_executable(ww2 ${APP} ${VULKAN} ${SPV_H})
+  add_executable(ww2 ${APP} ${SPV_H})
+  strategikon_renderer(ww2 vulkan)
   target_include_directories(ww2 PRIVATE src ${SPV} ${stb_SOURCE_DIR} ${volk_SOURCE_DIR} ${vma_SOURCE_DIR}/include)
   target_link_libraries(ww2 PRIVATE ${AREAS} SDL3::SDL3 Vulkan::Headers ${CMAKE_DL_LIBS})
   target_link_options(ww2 PRIVATE ${OWN_RUNTIME})
@@ -170,30 +157,11 @@ if(WW2_WEBGPU)
     target_compile_options(wgsl PRIVATE -w -fno-rtti)
     target_include_directories(wgsl SYSTEM PRIVATE ${DAWN}/include ${DAWN}/include/src ${DAWN}/include/src/tint)
     target_link_libraries(wgsl PRIVATE -Wl,--start-group ${TINT} ${DAWN_LIB} -Wl,--end-group Threads::Threads ${CMAKE_DL_LIBS})
-    set(WGSL ${CMAKE_BINARY_DIR}/wgsl_h)
-    file(MAKE_DIRECTORY ${WGSL})
-    function(to_wgsl name file)                   # GLSL to SPIR-V as above but with WEB, then Tint
-      if(file MATCHES "\\.vert$")
-        list(APPEND ARGN -DVERTEX)
-      endif()
-      add_custom_command(OUTPUT ${WGSL}/${name}.h
-        COMMAND ${GLSLANG} -V --quiet --target-env vulkan1.1 -DWEB ${ARGN} -I${CMAKE_SOURCE_DIR}/shaders -o ${WGSL}/${name}.spv ${CMAKE_SOURCE_DIR}/shaders/${file}
-        COMMAND wgsl ${WGSL}/${name}.spv ${WGSL}/${name}.h ${name} ${WGSL}/${name}.wgsl
-        DEPENDS shaders/${file} ${SHARED} wgsl VERBATIM)
-    endfunction()
-    foreach(s ${SHADERS})
-      string(REPLACE "." "_" n ${s})
-      to_wgsl(${n} ${s})
-      list(APPEND WGSL_H ${WGSL}/${n}.h)
-    endforeach()
-    foreach(s terrain terrain_dug things)
-      to_wgsl(${s}_shadow ${s}.vert -DSHADOW)
-      list(APPEND WGSL_H ${WGSL}/${s}_shadow.h)
-    endforeach()
+    strategikon_shaders(webgpu "${CMAKE_CURRENT_SOURCE_DIR}/shaders")
     add_custom_target(wgsl_headers DEPENDS ${WGSL_H})              # all that the browser's build takes from this one
   endif()
-  file(GLOB WEBGPU CONFIGURE_DEPENDS src/render/webgpu/*.cpp)
-  add_executable(ww2-webgpu ${APP} ${WEBGPU} ${WGSL_H} ${OWN})
+  add_executable(ww2-webgpu ${APP} ${WGSL_H} ${OWN})
+  strategikon_renderer(ww2-webgpu webgpu)
   target_include_directories(ww2-webgpu PRIVATE src ${WGSL} ${stb_SOURCE_DIR})
   target_include_directories(ww2-webgpu SYSTEM PRIVATE ${DAWN}/include)
   target_link_libraries(ww2-webgpu PRIVATE ${AREAS} SDL3::SDL3 ${DAWN_LIB} ${CMAKE_DL_LIBS} Threads::Threads)
@@ -204,4 +172,3 @@ if(WW2_WEBGPU)
     include(tools/mac/app.cmake)                # WW2.app out of it
   endif()
 endif()
-set_source_files_properties(src/render/vulkan/vma.cpp src/render/png.cpp PROPERTIES COMPILE_OPTIONS -w)

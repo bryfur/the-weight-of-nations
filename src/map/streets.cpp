@@ -1,6 +1,6 @@
 // Streets of 1939 laid over those of europe.net (data/map/streets_1939.tsv, made by tools/map/streets.py): what is of today goes, what was there comes.
 // Each square of europe.net is mended once, when it is read, so everybody who asks for roads gets the same ones.
-#include "world.hpp"
+#include "map/world.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cmath>

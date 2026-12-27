@@ -1,7 +1,7 @@
 // The sea and the airfields: guns over water, what falls into it, ships close by, aircraft on the ground and just above it.
 // Levels and the bends in them are ours; what is fired, when and by whom is the war's.
 #include "director.hpp"
-#include "levels.hpp"
+#include "sound/levels.hpp"
 
 namespace sound {
 void Director::sea(const Moment& m, Mixer& mix) {

@@ -1,5 +1,5 @@
 // The sentence for a line of the plan. It is made of the numbers of that line and of nothing else, so it cannot say what the sum did not find: the two heaviest reasons, and what would turn it.
-#include "command.hpp"
+#include "command/command.hpp"
 #include <algorithm>
 
 namespace command {

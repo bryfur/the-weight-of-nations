@@ -3,6 +3,7 @@
 // How many trucks, horses and motorcycles there are, and every distance, is invented to look right.
 #pragma once
 #include "looks.hpp"
+#include "units/spot.hpp"
 #include "models.hpp"
 #include "sim/sim.hpp"
 #include <string>
@@ -12,7 +13,7 @@ namespace units {
 
 enum Form : uint8_t { Line, Rest, Column, kForms };             // deployed towards the enemy, waiting, on the march
 enum class Travel : uint8_t { Foot, Horse, Truck, Cycle, Bicycle, Own, Rail };
-struct Spot { float x, y; };                                    // forward and left
+
 
 struct Item {
     enum Role : uint8_t { Rifleman, Leader, Crew, Holder, Weapon, Fighting, Transport, Mount, Team, Prisoner, Guard, Crewman } role;      // Crewman: of a vehicle, on foot

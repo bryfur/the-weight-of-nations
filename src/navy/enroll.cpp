@@ -1,9 +1,9 @@
 // The navies of the powers beyond Europe, by name and harbour, out of data/world: Japan's, America's, and the few great ships of the others. Called when the countries beyond the chart have their numbers. They are ships and squadrons
 // like any others and lie on stations; what they do there is the affair of ocean.cpp and admirals.cpp.
 #include "calendar.hpp"
-#include "kinds.hpp"
+#include "navy/kinds.hpp"
 #include "map/world.hpp"
-#include "table.hpp"
+#include "navy/table.hpp"
 #include <cmath>
 #include <set>
 

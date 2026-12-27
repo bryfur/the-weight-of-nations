@@ -518,7 +518,7 @@ void Figures::aircraft(app::View& v, Field& field, const Moment& m) {
         {"", "Battle I"}, {"", "Potez 63"}};                    // of two the first there is a model of; without a name: anybody else's
     const int day = int(std::floor(m.t / 86400));
     for (const sound::Raid& r : field.raids) {
-        const std::string& whose = field.lands[r.side == sim::Side::Germany ? 0 : 1];
+        const std::string& whose = field.lands[r.side == sim::Side::First ? 0 : 1];
         const char* type = "";
         Pose flown;
         for (const bool any : {false, true}) for (auto& u : usual) if (!flown.look && u.nation == (any ? std::string() : whose)) type = u.type, flown.look = named(type, whose, day);

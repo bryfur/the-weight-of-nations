@@ -1367,7 +1367,7 @@ void Field::captives(const sim::Battle& b, int i, const std::vector<int>& items)
         tx = n ? float(n->rallyX) : t.s[2].mx, ty = n ? float(n->rallyY) : t.s[2].my;
     } else tx = float(c.x) / 10 + std::cos(tracks[size_t(i)].s[2].dir) * 800, ty = float(c.y) / 10 + std::sin(tracks[size_t(i)].s[2].dir) * 800;     // towards the enemy, by themselves
     // Everybody starts from his own place, so the way begins where the prisoners are.
-    if (Party* p = send(b, c.side == sim::Side::Germany ? sim::Side::Poland : sim::Side::Germany, who, by, lent, tx, ty, 72, false))
+    if (Party* p = send(b, c.side == sim::Side::First ? sim::Side::Second : sim::Side::First, who, by, lent, tx, ty, 72, false))
         for (int v : p->lent) if (v >= 0) tracks[size_t(by)].out[size_t(v)] = Track::Away;
 }
 void Field::walk(const sim::Battle& b) {

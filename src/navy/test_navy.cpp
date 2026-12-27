@@ -2,7 +2,7 @@
 #include "calendar.hpp"
 #include "campaign/campaign.hpp"
 #include "map/world.hpp"
-#include "navy.hpp"
+#include "navy/navy.hpp"
 #include <bit>
 #include <chrono>
 #include <algorithm>

@@ -24,7 +24,7 @@
 // Losses that history counts, for the comparison: Germans 31 to 50 dead and 105 to 150 wounded; 16 to 20 dead and 65 to 140 wounded of them on the first day.
 // We take 40 and 130 (Komorowski 2009 has 50 and 150, 1939.pl at least 31 and 105). The 300 to 400 dead of older books come from the defenders'
 // own guesses and are not believed any more. Garrison: 15 to 20 dead, 39 to 50 wounded, the rest prisoners on the 7th at 10:15.
-#include "field.hpp"
+#include "mokra.hpp"
 #include "westerplatte.hpp"
 #include <string_view>
 
@@ -37,7 +37,7 @@ bool westerplatte(map::World& world, Battle& b, Scene& scene, const Options& opt
     Field f(world, b, scene);
     f.cut(54.400, 18.675, 2, 2);
     b.ground.prepare();
-    const Side D = Side::Germany, P = Side::Poland;
+    const Side D = Side::First, P = Side::Second;
     b.tick = at(1, 4, 45), b.begins = day, b.scene = "westerplatte";
     b.weather.mist = 1500, b.weather.clears = 6 * 60;           // a clear morning with haze over the water; the numbers are ours
 
@@ -124,7 +124,7 @@ void battleship(map::World& world, Battle& b, Scene& scene) {
     int32_t x, y, ax, ay;
     f.place(54.403660, 18.672230, x, y), f.place(54.4062, 18.6705, ax, ay);
     uint32_t n = 0;
-    auto fire = [&](int calibre, int guns, int rounds, int from, int to) { b.outside.push_back({kOutside + ++n, Side::Germany, shipGun(calibre), guns, x, y, rounds, from, to, ax, ay, 150}); };
+    auto fire = [&](int calibre, int guns, int rounds, int from, int to) { b.outside.push_back({kOutside + ++n, Side::First, shipGun(calibre), guns, x, y, rounds, from, to, ax, ay, 150}); };
     fire(280, 4, 8, at(1, 4, 47), at(1, 4, 55)), fire(150, 5, 59, at(1, 4, 47), at(1, 4, 55));
     fire(280, 4, 60, at(1, 7, 40), at(1, 8, 55)), fire(150, 5, 280, at(1, 7, 40), at(1, 8, 55));
     fire(280, 4, 22, at(1, 9), at(1, 21)), fire(150, 5, 61, at(1, 9), at(1, 21));
@@ -138,7 +138,7 @@ Depot depot(const Battle& b) {
     Depot r;
     for (const Company& c : b.companies) {
         const int lost = c.start - c.men;
-        if (c.side == Side::Germany) { r.germans += lost; continue; }
+        if (c.side == Side::First) { r.germans += lost; continue; }
         r.poles += lost - c.captured, r.prisoners += c.captured;
         if (!c.gone() && c.state != State::Routed) ++r.posts, r.men += c.men;
     }

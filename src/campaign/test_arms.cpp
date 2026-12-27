@@ -81,11 +81,11 @@ int main(int argc, char** argv) {
         for (uint64_t seed = 1; seed <= 6; ++seed) {
             sim::Battle b;
             b.seed = seed, b.ground.w = b.ground.h = 256, b.ground.height.assign(65536, 0), b.ground.cover.assign(65536, sim::Open), b.ground.edge.assign(65536, sim::None), b.tick = 12 * 60;
-            for (sim::Side s : {sim::Side::Germany, sim::Side::Poland}) { sim::Battalion n; n.name = "of tanks", n.side = s, n.rallyX = s == sim::Side::Germany ? 500 : 7600, n.rallyY = 4096; b.battalions.push_back(n); }
+            for (sim::Side s : {sim::Side::First, sim::Side::Second}) { sim::Battalion n; n.name = "of tanks", n.side = s, n.rallyX = s == sim::Side::First ? 500 : 7600, n.rallyY = 4096; b.battalions.push_back(n); }
             for (int i = 0; i < 2; ++i) b.add(ours, "ours", 0, 3700, 3900 + 300 * i, 600, 0), b.add("T-26 tank company", "theirs", 1, 4300, 3900 + 300 * i, 600, 0);
             for (auto& m : b.companies) m.seen = 1000;
             for (int t = 0; t < 40; ++t) b.step();
-            for (auto& m : b.companies) for (int q = 0; q < sim::kKinds; ++q) (m.side == sim::Side::Germany ? left : killed) += m.side == sim::Side::Germany ? m.running[q] : m.broken[q] + m.wrecked[q];
+            for (auto& m : b.companies) for (int q = 0; q < sim::kKinds; ++q) (m.side == sim::Side::First ? left : killed) += m.side == sim::Side::First ? m.running[q] : m.broken[q] + m.wrecked[q];
             if (tell && seed == 1) { const size_t had = c.events.size(); c.proved(de, b, 0, c.units[0].cell, "at Nancy"); if (c.events.size() > had) printf("diary: %s\n", c.events.back().text.c_str()); check(c.events.size() > had && c.arms[0].met == c.hour, "the diary has its first battle"); }
         }
         return std::pair{left, killed};

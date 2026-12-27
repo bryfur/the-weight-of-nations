@@ -1,0 +1,12 @@
+#!/bin/bash
+# Locate the engine for utilities invoked outside CMake. Print an absolute path.
+set -e
+root=$(cd "$(dirname "$0")/../.." && pwd)
+for dir in "${STRATEGIKON_DIR:-}" "${1:-$root/build}/_deps/strategikon-src" "$root/../strategikon" "$root/build/_deps/strategikon-src" "$HOME/ww2-data/build/_deps/strategikon-src"; do
+  if [ -n "$dir" ] && [ -f "$dir/include/strategikon/time.hpp" ]; then
+    cd "$dir" && pwd
+    exit
+  fi
+done
+echo 'Configure the game with CMake or set STRATEGIKON_DIR to a Strategikon checkout.' >&2
+exit 1

@@ -99,8 +99,8 @@ std::shared_ptr<Stage::Show> Stage::open(const campaign::Campaign& c, int unit, 
     auto s = std::make_shared<Show>();
     std::vector<std::string> notes;
     s->unit = unit, s->type = u.type, s->away = away, s->ground = c.ground, s->roll = deploy::unfold(*layout_, c, unit, notes), s->lent = lent(c, unit);
-    const auto ours = battlefield::camps(c)[c.player] ? sim::Side::Poland : sim::Side::Germany;
-    s->side = u.nation == c.player || c.friends(u.nation, c.player) ? ours : ours == sim::Side::Germany ? sim::Side::Poland : sim::Side::Germany;
+    const auto ours = battlefield::camps(c)[c.player] ? sim::Side::Second : sim::Side::First;
+    s->side = u.nation == c.player || c.friends(u.nation, c.player) ? ours : ours == sim::Side::First ? sim::Side::Second : sim::Side::First;
     s->stand.key = unit, s->stand.name = u.name;
     for (size_t k = 0; k < s->roll.companies.size(); ++k) {
         const deploy::Company& m = s->roll.companies[k];

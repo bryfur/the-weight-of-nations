@@ -4,8 +4,8 @@
 #include "campaign/campaign.hpp"
 #include "map/globe.hpp"
 #include "map/world.hpp"
-#include "net.hpp"
-#include "navy.hpp"
+#include "navy/net.hpp"
+#include "navy/navy.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstdio>

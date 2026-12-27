@@ -1,5 +1,5 @@
 // Reads data/arsenal/*.tsv: the only part of this library that touches files. A name nobody knows is an error.
-#include "arsenal.hpp"
+#include "arsenal/arsenal.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

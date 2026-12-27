@@ -1,5 +1,5 @@
 // A cut through the land, for whoever mends it: out/section --data DIR LON LAT LON LAT [STEP]: the ground as it is stored and as it is drawn, what covers it, and the bridges near by.
-#include "world.hpp"
+#include "map/world.hpp"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>

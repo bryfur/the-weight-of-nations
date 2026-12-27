@@ -1,6 +1,6 @@
 // Three hours of the music's programme in some seconds: what is played when, how much silence there is, what an event does. out/test_music [FOLDER]
-#include "bank.hpp"
-#include "music.hpp"
+#include "sound/bank.hpp"
+#include "sound/music.hpp"
 #include <cmath>
 #include <cstdio>
 #include <functional>

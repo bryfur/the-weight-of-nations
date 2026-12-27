@@ -38,7 +38,7 @@ static void hours(const sim::Battle& start, uint64_t seed, int runs) {
             while (b.tick < std::min(kEnd, kStart + (h + 1) * 60)) b.step();
             double now[4] = {}, state[4] = {};
             for (auto& c : b.companies) {
-                const int s = c.side == sim::Side::Poland;
+                const int s = c.side == sim::Side::Second;
                 now[s] += c.start - c.men;
                 const bool tanks = sim::types[c.type].branch == sim::Branch::Tank;
                 if (tanks) for (int q = 0; q < sim::kKinds; ++q) now[2] += c.broken[q] + c.wrecked[q];
@@ -60,7 +60,7 @@ static void hours(const sim::Battle& start, uint64_t seed, int runs) {
         for (auto& c : b.companies) {
             if (c.gone()) continue;
             const auto br = sim::types[c.type].branch;
-            const bool pole = c.side == sim::Side::Poland, gun = br == sim::Branch::Artillery, tank = br == sim::Branch::Tank, foot = br == sim::Branch::MotorRifle || br == sim::Branch::MachineGun || br == sim::Branch::Cavalry || br == sim::Branch::Rifle;
+            const bool pole = c.side == sim::Side::Second, gun = br == sim::Branch::Artillery, tank = br == sim::Branch::Tank, foot = br == sim::Branch::MotorRifle || br == sim::Branch::MachineGun || br == sim::Branch::Cavalry || br == sim::Branch::Rifle;
             const int k = gun ? pole ? 4 : 2 : tank ? 0 : foot ? pole ? 3 : 1 : -1, g = foot ? br == sim::Branch::MachineGun ? 1 : 1 : 0;
             if (k >= 0) a[k] += c.ammo[g] / double(b.capacity(c, g)), ++an[k];
             const int q = tank ? 0 : !foot ? -1 : !pole ? 1 : c.x / 10 < railAt(b, c.y / 10) - 200 ? 2 : c.x / 10 < railAt(b, c.y / 10) + 700 ? 3 : -1;
@@ -88,7 +88,7 @@ static void picture(const sim::Battle& b) {
             char k = e == 2 ? '=' : e ? '|' : c == sim::Wood ? '~' : c == sim::Buildings ? '#' : c == sim::Water ? 'w' : '.';
             for (auto& u : b.companies) if (u.x / 10 >= x && u.x / 10 < x + 120 && u.y / 10 >= y && u.y / 10 < y + 200) {
                 auto br = sim::types[u.type].branch;
-                k = u.side == sim::Side::Germany ? 'G' : br == sim::Branch::Artillery ? 'A' : br == sim::Branch::AntiTank ? 't' : br == sim::Branch::MachineGun ? 'm' : br == sim::Branch::Train ? 'T' : 'P';
+                k = u.side == sim::Side::First ? 'G' : br == sim::Branch::Artillery ? 'A' : br == sim::Branch::AntiTank ? 't' : br == sim::Branch::MachineGun ? 'm' : br == sim::Branch::Train ? 'T' : 'P';
             }
             row += k;
         }

@@ -2,8 +2,8 @@
 //
 // The table draws lines; here they are cut into pieces a model long, the ground is brought up to the paving behind a quay, and the water is made
 // water right up to its wall. Depths: GEBCO (tools/map/depth.py), at least what a harbour's berths need, and for rivers a rule of ours.
-#include "source.hpp"
-#include "world.hpp"
+#include "map/source.hpp"
+#include "map/world.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>

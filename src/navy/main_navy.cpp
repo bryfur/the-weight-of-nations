@@ -5,8 +5,8 @@
 #include "calendar.hpp"
 #include "campaign/campaign.hpp"
 #include "map/world.hpp"
-#include "navy.hpp"
-#include "table.hpp"
+#include "navy/navy.hpp"
+#include "navy/table.hpp"
 #include <atomic>
 #include <chrono>
 #include <cmath>

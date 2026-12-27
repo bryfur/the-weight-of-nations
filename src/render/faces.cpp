@@ -1,7 +1,7 @@
 // The interface's typefaces, built into the program: a typewriter's (Special Elite, Apache License 2.0), a drawing office's (Barlow Semi
 // Condensed, SIL Open Font License) and a newspaper's (Libre Caslon Condensed, SIL Open Font License), bold for headlines and lighter for text.
 // Made by tools/map/font.py from the files in data/ui. Our own for titles is made by tools/ui/letters.py.
-#include "text.hpp"
+#include "render/text.hpp"
 namespace {
 const unsigned char kTypewriter[] = {
 #embed "../../data/ui/type.fnt"

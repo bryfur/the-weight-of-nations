@@ -1,5 +1,5 @@
 // The map builder's inner loops, called from build.py through ctypes.
-#include "../../src/map/codec.hpp"
+#include "map/codec.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

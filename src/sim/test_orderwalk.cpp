@@ -1,7 +1,7 @@
 // Somebody at the table says whatever comes into his head to the staffs of random battles, for hours, both sides at once, with a save and a load in between; and after every minute it is asked whether
 // what he said still stands. It looks for what readers do not find: an order of his that a staff's plan sweeps away, a battalion both kept and sent, a stretch of line nobody goes back to.
 //   test_orderwalk [--battles N] [--first SEED] [--log]
-#include "sim.hpp"
+#include "sim/sim.hpp"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -40,8 +40,8 @@ struct Walk {
         g.height.assign(cells, 0), g.cover.assign(cells, Open), g.edge.assign(cells, None);
         for (int k = 0; k < 12; ++k) { const int cx = below(384), cy = below(384), r = 4 + below(14); for (int y = std::max(0, cy - r); y < std::min(384, cy + r); ++y) for (int x = std::max(0, cx - r); x < std::min(384, cx + r); ++x) g.cover[g.at(x, y)] = k % 3 ? Wood : Buildings; }
         b.tick = 8 * 60 + below(120), b.keen = true, b.seed = s, b.scene = "walk", b.beats = 1;
-        for (const Side side : {Side::Germany, Side::Poland}) {
-            const bool german = side == Side::Germany;
+        for (const Side side : {Side::First, Side::Second}) {
+            const bool german = side == Side::First;
             Headquarters h;
             h.name = german ? "attackers" : "defenders", h.side = side, h.mission = german ? Mission::Attack : Mission::Hold, h.goalX = 8000, h.goalY = 6000, h.start = b.tick + below(60), h.end = b.tick + 1440, h.delay = 15 + below(40), h.look = b.tick;
             if (!german) h.lines = {{7000, 2500, 7000, 9500}, {9500, 2500, 9500, 9500}};

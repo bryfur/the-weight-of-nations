@@ -1,5 +1,5 @@
 // The sum of the supreme command by itself: no map, some seconds.   test_command [ROUNDS]
-#include "command.hpp"
+#include "command/command.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>

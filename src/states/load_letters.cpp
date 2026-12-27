@@ -1,9 +1,9 @@
 // data/countries/<ID>/letters.txt: who writes to a government that others court, and when (docs/questions.md, section 6). One line, one thing: a word, a space, the rest.
 // A letter is a Data::Matter like the questions of a quarter: it lies on the same desk, one paper at a time, and is answered in the same way. It has no quarter of its own, only what has to be so.
 // Read twice: first the names, so that every condition can speak of what a letter was answered; then what they need and do.
-#include "states.hpp"
-#include "table.hpp"
-#include "lines.hpp"
+#include "states/states.hpp"
+#include "states/table.hpp"
+#include "states/lines.hpp"
 #include <algorithm>
 #include <cstdlib>
 

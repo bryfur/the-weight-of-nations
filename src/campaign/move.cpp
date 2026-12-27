@@ -3,27 +3,12 @@
 #include <algorithm>
 #include <cmath>
 #include <queue>
+#include <strategikon/search.hpp>
 
 namespace campaign {
 
 namespace {
-// Working memory for searches. Marks are stamped, so nothing has to be cleared between them.
-struct Search {
-    std::vector<uint32_t> stamp;
-    std::vector<float> g;
-    std::vector<int8_t> from;
-    uint32_t now = 0;
-    std::vector<std::pair<float, int>> heap;
-    void start(size_t n) {
-        if (stamp.size() != n) stamp.assign(n, 0), g.resize(n), from.resize(n), now = 0;
-        ++now, heap.clear();
-    }
-    bool better(int c, float v) const { return stamp[size_t(c)] != now || v < g[size_t(c)]; }
-    void set(int c, float v, int d) { stamp[size_t(c)] = now, g[size_t(c)] = v, from[size_t(c)] = int8_t(d); }
-    void push(float f, int c) { heap.push_back({-f, -c}), std::push_heap(heap.begin(), heap.end()); }       // smallest first, then lowest square
-    std::pair<float, int> pop() { std::pop_heap(heap.begin(), heap.end()); auto v = heap.back(); heap.pop_back(); return {-v.first, -v.second}; }
-};
-thread_local Search search;
+thread_local strategikon::Search search;
 }  // namespace
 
 // Hours to the next square on the ground of today, resting included, before night and fatigue.
@@ -72,16 +57,8 @@ bool Campaign::route(Unit& u, int to, bool avoid, int slack) const {
     const auto& fear = fear_[u.nation];
     const float least = 192.0f / float(std::max(5, types[size_t(u.type)].speed)), mine = std::max(4.0f, power(u, true));
     auto guess = [&](int c) { int dx = std::abs(g.x(c) - g.x(to)), dy = std::abs(g.y(c) - g.y(to)); return least * (float(std::max(dx, dy)) + 0.41f * float(std::min(dx, dy))); };
-    search.start(g.size());
-    search.set(u.cell, 0, -1), search.push(guess(u.cell), u.cell);
-    int found = -1, looked = 0, nearest = u.cell;
-    float close = 1e9f;
-    while (!search.heap.empty() && ++looked < 12000) {
-        auto [f, c] = search.pop();
-        float at = search.g[size_t(c)];
-        if (f > at + guess(c) + 0.01f) continue;                // an older, longer way here
-        if (g.apart(c, to) <= slack) { found = c; break; }
-        if (float q = guess(c); q < close) close = q, nearest = c;
+    auto [found, nearest] = search.find(g.size(), u.cell, guess,
+        [&](int c) { return g.apart(c, to) <= slack; }, [&](int c, auto reach) {
         for (int d = 0; d < 8; ++d) {
             float h = cost(u, c, d);
             if (h < 0) continue;
@@ -92,15 +69,15 @@ bool Campaign::route(Unit& u, int to, bool avoid, int slack) const {
                 if (avoid && there <= 0 && dread_[u.nation][size_t(n)]) h *= 2.2f;
             }
             if (this->at(n).size() >= 3 && n != to) h *= 1.3f;              // crowded roads
-            if (search.better(n, at + h)) search.set(n, at + h, d), search.push(at + h + guess(n), n);
+            reach(n, h, d);
         }
-    }
+    }, 0.01f, 11999);
     if (found < 0) {                                            // no way through: as near as it can get
         u.target = nearest;                                     // and no second search for the impossible
         if (nearest == u.cell) return false;
         found = nearest;
     }
-    for (int c = found; c != u.cell; c = g.step(c, search.from[size_t(c)] ^ 4)) u.path.push_back(c);
+    for (int c = found; c != u.cell; c = g.step(c, search.direction(c) ^ 4)) u.path.push_back(c);
     return true;
 }
 
@@ -211,24 +188,19 @@ bool Campaign::lineTo(int from, int to, uint8_t n, std::vector<int32_t>& path) c
     path.clear();
     auto open = [&](int c) { return track[size_t(c)] >= 100 && passes(n, owner[size_t(c)]) && (!war(n) || threat_[n].empty() || !threat_[n][size_t(c)]); };
     if (!g.rail[size_t(from)] || !open(from)) return false;
-    search.start(g.size());
-    search.set(from, 0, -1), search.push(0, from);
-    while (!search.heap.empty()) {
-        auto [f, c] = search.pop();
-        if (f > search.g[size_t(c)] + 0.001f) continue;
-        if (c == to) {
-            for (int q = to; q != from; q = g.step(q, search.from[size_t(q)] ^ 4)) path.push_back(q);
-            return true;
-        }
+    auto result = search.find(g.size(), from, [](int) { return 0.0f; },
+        [&](int c) { return c == to; }, [&](int c, auto reach) {
         for (int d = 0; d < 8; ++d) {
             if (!(g.rail[size_t(c)] >> d & 1)) continue;
             int q = g.step(c, d);
             if (q < 0 || !open(q)) continue;
-            float v = f + (d & 1 ? 1.41f : 1.0f) * (1 + float(trains[size_t(q)]) / 40);         // round the busy junctions
-            if (search.better(q, v)) search.set(q, v, d), search.push(v, q);
+            float v = (d & 1 ? 1.41f : 1.0f) * (1 + float(trains[size_t(q)]) / 40);         // round the busy junctions
+            reach(q, v, d);
         }
-    }
-    return false;
+    }, 0.001f);
+    if (result.found < 0) return false;
+    for (int q = to; q != from; q = g.step(q, search.direction(q) ^ 4)) path.push_back(q);
+    return true;
 }
 
 std::vector<int32_t> Campaign::lines(uint8_t n) const {

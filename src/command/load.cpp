@@ -1,5 +1,5 @@
 // Reads data/command/doctrine.tsv: the only part of this library that touches files.
-#include "command.hpp"
+#include "command/command.hpp"
 #include <cstdlib>
 #include <fstream>
 

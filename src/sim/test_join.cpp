@@ -1,5 +1,5 @@
 // A battle moved to other ground goes on as if nothing had happened, and two that grow together keep everything they had.
-#include "sim.hpp"
+#include "sim/sim.hpp"
 #include <cstdio>
 #include <cstdlib>
 using namespace sim;
@@ -20,7 +20,7 @@ static Battle small(uint64_t seed) {
     b.ground = plain(256, 256), b.tick = 12 * 60, b.seed = seed;
     for (int k = 0; k < 3; ++k) {
         Battalion n;
-        n.name = k < 2 ? "attacker" : "defender", n.side = k < 2 ? Side::Germany : Side::Poland, n.hq = k < 2 ? 0 : 1;
+        n.name = k < 2 ? "attacker" : "defender", n.side = k < 2 ? Side::First : Side::Second, n.hq = k < 2 ? 0 : 1;
         n.rallyX = k < 2 ? 1500 : 6500, n.rallyY = 3500 + k * 900;
         const int32_t y = 3400 + (k < 2 ? k : 0) * 1200;
         if (k < 2) n.plan = {{b.tick + 5, Mission::Attack, 5000, y, 3000, y, 900, b.tick + 400}};
@@ -86,7 +86,7 @@ int main() {
     check(f.hash() == c.hash() && men(c) < before, "and fights on: men lost", before - men(c));
 
     {   // What each side wants of a bridge or a work, and what it has seen, holds after two battles have become one, whichever takes the other in (93).
-        const Side me = Side::Poland, he = Side::Germany;
+        const Side me = Side::Second, he = Side::First;
         for (const bool mine : {false, true}) {
             Battle g = small(3), k = small(5);
             const std::vector<Bridge> stand{{.id = 1, .x = 2000, .y = 2000, .length = 50}, {.id = 2, .x = 2000, .y = 6000, .length = 50, .state = Bridge::Prepared, .by = he, .since = 700}, {.id = 3, .x = 6000, .y = 2000, .length = 50, .state = Bridge::Prepared, .by = me, .since = 700, .fuse = 800}, {.id = 4, .x = 6000, .y = 6000, .length = 50, .state = Bridge::Blown, .by = he, .known = 1, .since = 700}};

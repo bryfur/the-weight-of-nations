@@ -1,7 +1,7 @@
 // The weather against what is known of those years, and against itself. Needs europe.sky: WW2_DATA or ~/ww2-data.
-#include "weather.hpp"
+#include "map/weather.hpp"
 #include "calendar.hpp"
-#include "world.hpp"
+#include "map/world.hpp"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>

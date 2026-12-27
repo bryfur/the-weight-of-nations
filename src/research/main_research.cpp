@@ -1,5 +1,5 @@
 // What a country develops if nobody interferes, beside history: research [--country DE] [--from 1936-01-01] [--until 1945-05-08] [--seed N] [--load]   load: how many programmes each carries at a time
-#include "research.hpp"
+#include "research/research.hpp"
 #include <cstdio>
 #include <cstring>
 #include <filesystem>

@@ -1,5 +1,5 @@
 // Draw a piece of europe.net as a map, to check it by eye:  netview DATADIR LON LAT WIDTH_KM OUT.ppm [PIXELS]
-#include "../../src/map/world.hpp"
+#include "map/world.hpp"
 #include <cmath>
 #include <cstdio>
 #include <functional>

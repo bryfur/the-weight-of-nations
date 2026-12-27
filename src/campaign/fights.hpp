@@ -13,7 +13,7 @@
 #include "deploy.hpp"
 #include "savefile.hpp"
 #include <atomic>
-#include <condition_variable>
+#include <strategikon/workers.hpp>
 #include <mutex>
 #include <thread>
 
@@ -29,7 +29,7 @@ struct Fight {
     std::shared_ptr<sim::Battle> battle;
     struct Member {                                 // a division that is or was in it
         int unit = -1;
-        sim::Side side = sim::Side::Germany;
+        sim::Side side = sim::Side::First;
         bool here = true;
         int came = 0, quiet = 0;                    // hour; hours without an enemy near
         int men = 0, tanks = 0, menNow = 0, tanksNow = 0;       // when it came in; as last booked
@@ -115,15 +115,8 @@ private:
     std::atomic<size_t> next_{0}, done_{0};
     std::vector<std::thread> pool_;                             // making fields
     // Hands for until(): asleep between calls, for a game asks for a minute at a time.
-    void run();
-    void help();
-    std::vector<std::thread> crew_;
-    std::mutex mutex_;
-    std::condition_variable wake_, rest_;
+    strategikon::Workers workers_;
     std::vector<std::pair<int, size_t>> work_;
-    std::atomic<size_t> at_{0};
-    int to_ = 0, round_ = 0, busy_ = 0, wanted_ = 0;
-    bool quit_ = false;
     std::shared_ptr<const campaign::Campaign> then_;            // the war as it was when the fields were begun
     bool begun_ = false;
     void dismiss(campaign::Campaign& c, Fight& f, Fight::Member& m, campaign::Outcome& home);

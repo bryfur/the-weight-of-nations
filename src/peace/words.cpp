@@ -1,5 +1,5 @@
 // What is written on the sheet, what they say across the table, and who lives in the lands they speak of. docs/words.md
-#include "peace.hpp"
+#include "peace/peace.hpp"
 #include "states/phrase.hpp"
 #include <algorithm>
 

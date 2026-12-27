@@ -10,6 +10,7 @@ if [ ! -x $T/registers ] || [ tools/dev/registers.cpp -nt $T/registers ]; then
   tools/dev/run bash -c "cp \$(which glslangValidator) $T/glslang; g++ -O1 -std=c++20 -static-libstdc++ -static-libgcc -I/home/bryan/ww2-data/build/_deps/vulkanheaders-src/include tools/dev/registers.cpp -o $T/registers -ldl"
 fi
 [ $# -gt 0 ] || set -- terrain terrain_close terrain_mid terrain_far asia asia_close asia_mid asia_far
-spv() { $T/glslang -V --quiet --target-env vulkan1.3 -Ishaders -o $T/$1.spv shaders/$1; }
+dir=$(tools/dev/engine)/shaders
+spv() { $T/glslang -V --quiet --target-env vulkan1.3 -I"$dir" -o $T/$1.spv "$dir/$1"; }
 spv terrain.vert; for s in "$@"; do spv $s.frag; done
 $T/registers $T/terrain.vert.spv $(printf "$T/%s.frag.spv " "$@")

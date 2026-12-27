@@ -1,7 +1,7 @@
 // Prints which cells of a box are water, as the game's own map has them, for tools/assets/build/harbour_table.py. Not part of the game's build:
-//   tools/dev/run bash -c 'g++ -std=c++23 -O2 -Isrc -Isrc/map -ffp-contract=off tools/assets/build/water.cpp src/map/{world,things,bridges,parts,weather,source}.cpp src/maths/*.cpp /usr/lib/x86_64-linux-gnu/libzstd.a -o out/water'
+//   tools/dev/run tools/map/compile water out/water
 //   out/water DATA STEP NAME WEST SOUTH EAST NORTH ...    ->   NAME columns rows x0 y0 step, then rows of 0 and 1 from the south; map metres
-#include "world.hpp"
+#include "map/world.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <string>

@@ -1,4 +1,5 @@
 #include "battlefield.hpp"
+#include "scenario/mokra.hpp"
 #include "calendar.hpp"
 #include "deploy.hpp"
 #include "map/land.hpp"
@@ -435,7 +436,7 @@ std::vector<sim::Bunker> works(const Layout& l, const Campaign& c, double x, dou
         for (auto& a : all) if (a.stands > 0 && a.x > x && a.y > y && a.x < x + wide && a.y < y + high && a.when.by(c.hour / 24)) {
             const int cell = c.ground->cellAt(a.x, a.y);
             const uint8_t holds = cell >= 0 && c.owner[size_t(cell)] ? c.owner[size_t(cell)] : who;
-            out.push_back(bunker(a, c, x, y, camp[holds] ? sim::Side::Poland : sim::Side::Germany));
+            out.push_back(bunker(a, c, x, y, camp[holds] ? sim::Side::Second : sim::Side::First));
         }
     };
     for (auto& [who, all] : l.concrete) take(who, *all);
@@ -483,7 +484,7 @@ Field raise(map::World& world, deploy::Chart& chart, const Layout& layout, Campa
         const Unit& u = c.units[size_t(q.unit)];
         const bool attacks = std::find(k.attackers.begin(), k.attackers.end(), q.unit) != k.attackers.end();
         const Spot& foe = attacks ? to : from;
-        const deploy::Aim aim{attacks, foe.x, foe.y, u.nation == first || c.friends(u.nation, first) ? sim::Side::Germany : sim::Side::Poland};
+        const deploy::Aim aim{attacks, foe.x, foe.y, u.nation == first || c.friends(u.nation, first) ? sim::Side::First : sim::Side::Second};
         for (auto& sh : deploy::put(chart, *b, f.scene, c, layout, q.unit, aim, f.notes)) f.tie.shares.push_back(std::move(sh));
     }
     for (auto& s : f.tie.shares) for (int i : s.companies) s.shells += b->companies[size_t(i)].reserve;

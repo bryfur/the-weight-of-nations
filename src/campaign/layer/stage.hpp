@@ -56,7 +56,7 @@ private:
         std::unique_ptr<deploy::Division> division;
         deploy::Roll roll;                                      // until the division is made of it
         std::shared_ptr<const campaign::Ground> ground;
-        sim::Side side = sim::Side::Germany;
+        sim::Side side = sim::Side::First;
         sim::Battle battle;
         scenario::Scene scene;
         bool placed = false, over = false;

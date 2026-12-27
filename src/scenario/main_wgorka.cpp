@@ -65,7 +65,7 @@ int main(int argc, char** argv) {
                 b.step();
                 for (size_t q = 0; q < 4; ++q) if (r.fell[q] < 0 && (b.companies[q].gone() || b.companies[q].state == sim::State::Routed || b.companies[q].state == sim::State::Withdrawing)) r.fell[q] = b.tick - zero;
             }
-            for (size_t q = 0; q < b.companies.size(); ++q) { const auto& c = b.companies[q]; (c.side == sim::Side::Germany ? r.germans : q < 4 ? r.crews : r.poles) += c.start - c.men - c.captured; }
+            for (size_t q = 0; q < b.companies.size(); ++q) { const auto& c = b.companies[q]; (c.side == sim::Side::First ? r.germans : q < 4 ? r.crews : r.poles) += c.start - c.men - c.captured; }
         }
     });
     for (auto& t : pool) t.join();

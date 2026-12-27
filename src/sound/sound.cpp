@@ -3,7 +3,7 @@
 #include "app/game.hpp"
 #include "campaign/campaign.hpp"
 #include "ground.hpp"
-#include "music.hpp"
+#include "sound/music.hpp"
 #include <SDL3/SDL.h>
 #include <chrono>
 #include <condition_variable>

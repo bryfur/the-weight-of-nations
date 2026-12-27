@@ -1,8 +1,8 @@
 // The file of models: that a damaged one is refused, and that a whole one is sound. Usage: test_pack [FILE]; without a file it
 // looks where the game looks, and passes if there is none, since the game runs without it too.
 #include <algorithm>
-#include "pack.cpp"
-#include "shelf.hpp"
+#include "render/pack.cpp"
+#include "render/shelf.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>

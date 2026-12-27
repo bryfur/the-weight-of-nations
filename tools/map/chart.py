@@ -334,7 +334,7 @@ def main():
     os.makedirs(a.work + "/raw", exist_ok=True)
     lib = a.work + "/kernels.so"
     if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(HERE + "/kernels.cpp"):
-        subprocess.check_call(["g++", "-std=c++20", "-O3", "-march=native", "-shared", "-fPIC", "-o", lib, HERE + "/kernels.cpp", "-lzstd"])
+        subprocess.check_call(["g++", "-std=c++20", "-O3", "-march=native", "-shared", "-fPIC", "-o", lib, "-I" + subprocess.check_output([HERE + "/../dev/engine"], text=True).strip() + "/src", HERE + "/kernels.cpp", "-lzstd"])
     os.environ["WW2_KERNELS"] = lib
     todo = blocks(a.chart)
     fine = sum(v == FINE for v in todo.values())

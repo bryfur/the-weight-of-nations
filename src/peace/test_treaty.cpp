@@ -1,6 +1,6 @@
 // The peace table on situations made to order: who signs what, and why; that history's endings come out where the same things are true, and others where they are not.
 //   out/test_treaty [data] [show]      show: every sheet with everybody's sum
-#include "peace.hpp"
+#include "peace/peace.hpp"
 #include <cstdio>
 #include <cstring>
 using namespace peace;

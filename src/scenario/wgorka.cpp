@@ -10,7 +10,7 @@
 // Where things stand: Wędrowiec, Waligóra and Wąwóz as OpenStreetMap has them; Włóczęga beside Waligóra by the sketch on Wikimedia Commons (Wegierska gorka fort.png). Crews and weapons: some 75 men
 // in the four and three guns of 37 mm (data/oob/positions_forts.tsv); how they were shared out is ours. The works are heavy ones, Polish class D, 220 mm. Who attacked is known only as the division: one
 // regiment with a company of engineers, two battalions of light howitzers and one of heavy ones is ours, and so is where they form up and who goes against which work.
-#include "field.hpp"
+#include "mokra.hpp"
 #include "westerplatte.hpp"
 #include <string_view>
 
@@ -23,7 +23,7 @@ bool wgorka(map::World& world, Battle& b, Scene& scene, const Options& opt) {
     Field f(world, b, scene);
     f.cut(49.590, 19.115, 2, 2);
     b.ground.prepare();
-    const Side D = Side::Germany, P = Side::Poland;
+    const Side D = Side::First, P = Side::Second;
     b.tick = at(2, 16, 30), b.begins = day, b.scene = "wgorka";
 
     const int works = f.unit("151st Fortress Company", P, 49.6200, 19.1300, 3), kop = f.unit("Battalion Berezwecz", P, 49.6200, 19.1300, 15);

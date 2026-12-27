@@ -5,7 +5,7 @@
 // three rounds a gun, so the 90 minutes of a light field howitzer are one issue of 225 rounds (from memory, to be confirmed);
 // the column has one more for the day. "soft", "noise", "shots" and "hit500" are effects of one weapon in one minute; for
 // the first fifteen weapons they were fitted with the battle runner, for the others derived from those by rule.
-#include "sim.hpp"
+#include "sim/sim.hpp"
 #include "tables.h"
 #include <cstdio>
 #include <cstdlib>
@@ -151,6 +151,7 @@ void equip(const Vehicle& v, const Weapon& gun, const std::string& nation) {
     }
 }
 int typeWith(int type, const std::string& vehicle) { return type < 0 || type >= tables().own ? -1 : typeByName((std::string(types[type].name) + ", " + vehicle).c_str()); }
+int fallbackType(Usual what) { return typeByName(what == Usual::Gun ? "105 mm battery" : "German rifle company"); }
 int typeByName(const char* n) { std::shared_lock lock(names_); return typeNamed(n); }
 int typeCount() { return int(tables().types.size()); }
 int weaponCount() { return int(tables().weapons.size()); }

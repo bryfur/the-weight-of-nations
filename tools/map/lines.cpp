@@ -1,6 +1,6 @@
 // Prints the roads and railways of a map near a place, for the scripts that draw or mend them: kind class flags width town x y x y ...
 //   lines FOLDER lon lat reach_in_metres [streets.tsv: read this one in place of the folder's; "-" for none]
-#include "../../src/map/world.hpp"
+#include "map/world.hpp"
 #include <cstdio>
 #include <cstdlib>
 
