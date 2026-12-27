@@ -37,7 +37,7 @@ FetchContent_Declare(VulkanHeaders GIT_REPOSITORY https://github.com/KhronosGrou
 FetchContent_Declare(volk GIT_REPOSITORY https://github.com/zeux/volk GIT_TAG vulkan-sdk-1.4.370.0 GIT_SHALLOW ON SYSTEM)
 FetchContent_Declare(vma GIT_REPOSITORY https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator GIT_TAG v3.5.0 GIT_SHALLOW ON SYSTEM)
 FetchContent_Declare(stb GIT_REPOSITORY https://github.com/nothings/stb GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7 SYSTEM)
-set(STRATEGIKON_REVISION 8db5c29bd29301353bbda77f040949bc2bcb7b66)
+set(STRATEGIKON_REVISION f7430d9f2cefb686ae9ed421110ca143d0434945)
 FetchContent_Declare(strategikon
   GIT_REPOSITORY https://github.com/bryfur/strategikon.git
   GIT_TAG ${STRATEGIKON_REVISION})

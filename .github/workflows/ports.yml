@@ -49,7 +49,9 @@ jobs:
       - name: Configure
         run: cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 -DWW2_VULKAN=OFF -DSDL_UNIX_CONSOLE_BUILD=ON -Wno-dev
       - name: Build, and all that is wrong in one go
-        run: tools/ports/make build $(tools/ports/tests --targets)
+        run: tools/ports/make build test_states_program $(tools/ports/tests --targets)
+      - name: British guarantee with the agreement kept
+        run: ctest --test-dir build -R ^guarantee$ --output-on-failure
       - name: Tests without a map
         if: success() || failure()
         run: tools/ports/tests build
