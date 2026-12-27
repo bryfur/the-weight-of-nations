@@ -49,5 +49,6 @@ click @pool:staffs
 wait 0.5
 orders 220:00 first
 click @hud:orders
+click @hq:orders
 wait 0.4
 shot waitfr4

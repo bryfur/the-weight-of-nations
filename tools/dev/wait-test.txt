@@ -47,6 +47,7 @@ expect answer: 14th Army follows its own plan\.
 no @ask:all
 wait 0.5
 click @hud:orders
+click @hq:orders
 wait 0.4
 meet @orders:10th_Army
 shot wait4
@@ -84,6 +85,7 @@ orders 192:00 first
 expect slip: .*10th Army has reached Radomsko.*
 shot wait5
 click @hud:orders
+click @hq:orders
 wait 0.4
 shot wait6
 click @orders:away

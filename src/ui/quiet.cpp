@@ -51,7 +51,7 @@ void Ui::everyHour(app::Game& g) {
     const size_t heard = news_.size();
     warUpdate(g);                                               // the news, and the desk
     if (ask_ || pool_ || lull_) return endDays(g, "", -1, true); // orders.cpp or lull.cpp has laid it before him
-    const Quiet::Why why = quiet_.hour(c);
+    const Quiet::Why why = quiet_.hour(c, run_.decisions);
     int weight = 0;
     const News* great = nullptr;
     for (size_t i = heard; i < news_.size(); ++i) if (news_[i].weight > weight) great = &news_[i], weight = great->weight;
@@ -78,7 +78,7 @@ void Ui::everyHour(app::Game& g) {
     if (why) return endDays(g, why.text, why.cell);
     // What he has signed himself comes back as news when it is done: that needs him no more.
     if (great && weight >= 2 && quiet_.great() && !signed_.count(great->text)) return call(g, great->text, days(c.hour - run_.from), great->placed ? great->at : Spot{}), endDays(g, "", -1, true);
-    if (!run_.byDay && quiet_.moving(c)) run_.byDay = true, run_.until = std::min(run_.until, c.hour + 24);
+    if (!run_.decisions && !run_.byDay && quiet_.moving(c)) run_.byDay = true, run_.until = std::min(run_.until, c.hour + 24);
     if (c.hour >= run_.until) return endDays(g, run_.byDay ? "Another day" : "A month without anything for you to decide");
 }
 

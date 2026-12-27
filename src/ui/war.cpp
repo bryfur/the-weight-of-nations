@@ -150,6 +150,7 @@ void Ui::warBegin(app::Game& g) {
     heardOut_.clear(), noes_.clear(), couldSeen_.clear(), turn_ = {}, turnHour_ = turnWar_ = warWord_ = -1, turnFrom_ = 0, abroad_ = {}, theirLead_ = 0;
     slips_.clear(), lodge_ = {}, band_ = {}, intel_ = {}, stoodAt_ = -1, posts_.clear(), thinFor_.clear();
     ask_ = pool_ = ordersOpen_ = false, askAt_ = askOver_ = coursesAt_ = -1, askHour_ = poolHour_ = -1000, askLater_.clear(), courses_.clear();
+    operations_ = {}, hqTab_ = 0, quiet_.digest = true;
     wentOn_.clear(), evening_.anew(), toStaffs_ = false, lullAt_ = -1000, calledFor_.clear(), owed_.clear(), stoodStill_ = -1, nowAt_ = -1, lessonAsked_ = false, asked_.clear(), newsAt_ = -1, paperRan_ = false, dutyOf_.clear(), leadRan_ = clockRan_ - 1e6;
     if (crisisWas_ >= 0) g.pace.notch[2] = crisisWas_, crisisWas_ = -1;
     groundWas_.clear(), bouts_.clear(), ends_.clear(), stories_.clear(), told_.clear(), clips_.clear(), news_.clear(), mornings_.clear(), warHeard_ = 0, morning_ = end_ = endShown_ = over_all_ = accountDue_ = false, account_ = {}, warScroll_ = 0;
@@ -364,8 +365,11 @@ void Ui::hear(app::Game& g, const Event& e) {
             n.text = english(town.empty() ? c.place(e.cell) : town) + " is fought over, and in " + (e.nation == me ? "our" : c.adjective(e.nation)) + " hands since " + say("%02d:00", e.hour % 24), kind = -1, great = false, n.weight = std::min(n.weight, 1);
         }
     }
+    const bool digest = quiet_.digest && digestWar(c, me, e);
+    if (digest) n.weight = 1;
     // One attack on three countries is three wars and one line: "We attack France through Belgium, the Netherlands and Luxembourg" stood there three times.
     if (e.what != Event::War || std::none_of(news_.rbegin(), news_.rbegin() + std::min<ptrdiff_t>(ptrdiff_t(news_.size()), 6), [&](const News& o) { return o.hour == n.hour && o.text == n.text; })) news_.push_back(n);
+    if (digest) return;
     const bool fresh = warHeard_ >= warOld_ && c.hour - e.hour < 24;       // not read up after a war has been opened
     if (e.what == Event::Fought && fresh && e.nation == me) boutOver(g, e);
     if (e.what == Event::Line && fresh) lullHear(g, e);         // what he had not read then lies in the file: desk.cpp
@@ -418,6 +422,7 @@ void Ui::warUpdate(app::Game& g) {
     if (!g.war) return;
     Campaign& c = *g.war;
     if (c.hour < warHour_ || c.events.size() < warHeard_) warBegin(g);         // it was begun again
+    operations_.update(c, g.nation);
     for (; warHeard_ < c.events.size(); ++warHeard_) hear(g, Event(c.events[warHeard_]));
     // The years of peace have their own speeds. While a crisis of ours lasts the days go by a little more slowly, a day in eight seconds at the most, and as before when it is over:
     // at the speeds of a war the two weeks after the Rhineland took ten minutes in which nobody asked him anything.

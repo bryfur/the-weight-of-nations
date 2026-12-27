@@ -1,0 +1,27 @@
+# start: --front
+wait 1
+click @menu:New_war
+wait 0.3
+click @list:FR
+click @choose:begin
+expect begins as France, 1939
+wait 1
+try @read:away
+wait 0.3
+try @tonight:away
+wait 0.3
+click @hud:orders
+wait 0.3
+meet @hq:briefing
+shot headquarters
+click @hq:staff
+meet @hq:initiative
+click @hq:foreign
+click @hq:foreign
+click @hq:operations
+meet @hq:map
+click @hq:orders
+click @hq:briefing
+meet @hq:first
+click @hq:run
+expect on to the next

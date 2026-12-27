@@ -149,11 +149,11 @@ bool Ui::sign(app::Game& g) {
         const bool attack = it->second.stance == Stance::Attack;
         catchUp(g, h, it->second);
         r = c.direct(h, it->second), what = sentence(g, it->second);
-        if (r) pencils_.erase(it), undo_.clear();
+        if (r) operations_.sign(c, {{h, it->second}}), pencils_.erase(it), undo_.clear();
         begins = !c.war(g.nation) && attack;
     } else if (course_ >= 0 && courseOf_ == h) {
         r = c.approve(h, courseCopy_), what = courseCopy_.name + ".";
-        if (r) course_ = -1;
+        if (r) operations_.approve(c, h), course_ = -1;
     } else return false;
     if (!r) { refusal_ = capital(campaign::words(r.answer)), refusedAt_ = -1; return true; }
     sound::play(sound::Cue::Stamp);

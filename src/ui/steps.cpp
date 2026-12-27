@@ -49,7 +49,7 @@ void Ui::stepGo(app::Game& g, const std::string& to) {
         call(g, "Nothing waits for your signature now", "The paper comes when it is due, and stops the clock.", {});
         return;
     }
-    if (to == "orders" && g.war->war(g.nation)) { ordersOpen_ = true, ordersTop_ = 0; return; }
+    if (to == "orders" && g.war->war(g.nation)) { ordersOpen_ = true, hqTab_ = 1, ordersTop_ = 0; return; }
     // Out on the map: the army that has a border or the enemy before it, in his hand.
     if (const int h = pupil(g); h >= 0) {
         g.formations = {app::Game::kStaffKey + h}, papers_ = true;

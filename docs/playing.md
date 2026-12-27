@@ -46,3 +46,25 @@ A line can wait for something instead of a time: an enemy seen near a place, ano
 With an artillery battalion selected, the same slip is the fire plan: shells and smoke, by place and time.
 The watch on the war diary opens the list of events that slow or stop the clock.
 
+
+## Headquarters
+
+Open **Army → HQ**. The briefing puts papers in deadline order, then shows opening tasks,
+national aims, operations and armies at risk. Select a row to answer a question, open the
+relevant page or locate a formation. The last five dispatches from the past day are at the bottom.
+
+- **Orders** lists requests, unassigned divisions and current instructions.
+- **Operations** groups attacks signed together. Select armies, press **X** and draw an
+  attack. To combine separate drafts, choose **Select drafts** and review the forces,
+  timing and loss limits on the map before signing. Each operation gets a codename.
+  Select an army to change its orders, or select the active group together. A target
+  counts as secured when your side holds it, even if another army got there first.
+  HQ keeps active operations and the last twelve signatures in the campaign save.
+- **Staff** lets you hand off reinforcement assignments and battle command. Giving
+  staff the initiative also ends standing staff courses and assigns the reserve.
+  Direct orders still apply. Minor powers off the map joining someone else's war
+  go to the diary by default. Select **Foreign wars** to restore full alerts.
+
+**Run to next decision** skips routine order receipts and the daily pause on a moving
+front. It still stops for threats, urgent questions and enabled alerts, with a limit of
+31 days. Click or press a key to interrupt it. **N** retains the daily limit on moving fronts.

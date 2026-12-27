@@ -10,6 +10,7 @@
 #include "autosave.hpp"
 #include "foresee.hpp"
 #include "quiet.hpp"
+#include "operations.hpp"
 #include "campaign/battlefield.hpp"
 #include "campaign/campaign.hpp"
 #include "campaign/chancellery.hpp"
@@ -440,6 +441,8 @@ private:
     bool waitsOrRuns(const app::Game&, int hq) const;          // an army without his order that is not led by its staff either: it waits, or is on a course
     int waitingFor(const app::Game&) const;                    // how many matters wait for his word
     std::vector<int> forgotten(const app::Game&) const;        // divisions he has sent somewhere, there for a day or more
+    Operations operations_;
+    int hqTab_ = 0;
     bool waitOn_ = true, ask_ = false, pool_ = false, ordersOpen_ = false;         // the setting, for wars from now on; the slips; the page
     int askAt_ = -1, askOver_ = -1, askHour_ = -1000, poolHour_ = -1000, poolMany_ = 0, ordersTop_ = 0;
     // What he has answered is not asked again until something has changed that he can name; and what waits comes in the evening, all of it together: slips.hpp
@@ -1118,7 +1121,7 @@ private:
     void watchRun(app::Game&);
     // quiet.cpp: N on the map, days and weeks until something needs him
     struct Run {
-        bool on = false, byDay = false;                         // byDay: a front of his moves, or one of his divisions attacks: no more than a day at a time
+        bool on = false, decisions = false, byDay = false;                         // byDay: a front of his moves, or one of his divisions attacks: no more than a day at a time
         int from = 0, until = 0, seen = -1;                     // hours of the calendar: begun, at most, last looked at
         size_t news = 0;                                        // news_ before it began
         std::set<std::string> asked;                            // questions that lay open then

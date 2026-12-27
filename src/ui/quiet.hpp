@@ -36,8 +36,16 @@ inline Matter matterOf(const campaign::Campaign& c, const campaign::Event& e) {
     return Matter::kAll;
 }
 
+// A minor power joining a war off the map still belongs in the diary.
+inline bool digestWar(const campaign::Campaign& c, uint8_t me, const campaign::Event& e) {
+    if (e.what != campaign::Event::War || e.nation == me || e.other == me || !c.cabinets) return false;
+    const int p = c.cabinets.power[e.nation];
+    return p >= 0 && c.cabinets.data->powers[size_t(p)].weight <= 100 && c.nations[e.nation].start < 250000 && c.seat(e.nation) < 0;
+}
+
 class Quiet {
 public:
+    bool digest = true;
     enum Kind : uint8_t { None, War, Attacked, Lost, Town, Asked, Arrived, Finished, Ready, Falls, Raid, kKinds };
     struct Why { Kind kind = None; std::string text; int32_t cell = -1; explicit operator bool() const { return kind != None; } };
 
@@ -51,14 +59,14 @@ public:
         ready_.clear(), readyAt_ = -1000, fought_.clear(), moved_ = c.hour - 24, owner_ = c.owner;
     }
     // After every hour. The most pressing of what this hour has brought.
-    Why hour(const campaign::Campaign& c) {
+    Why hour(const campaign::Campaign& c, bool decisions = false) {
         using namespace campaign;
         Why best;
         at_ = c.hour, great_ = false;
-        auto say = [&](Kind k, std::string t, int32_t cell) { if (!best || k < best.kind) best = {k, std::move(t), cell}; };
+        auto say = [&](Kind k, std::string t, int32_t cell) { if (decisions && k == Arrived) return; if (!best || k < best.kind) best = {k, std::move(t), cell}; };
         for (; heard_ < c.events.size(); ++heard_) {
             const Event& e = c.events[heard_];
-            if (!c.hears(me_, e)) continue;
+            if (!c.hears(me_, e) || (digest && digestWar(c, me_, e))) continue;
             const bool mine = e.nation == me_, foe = c.enemies(me_, e.nation);
             const bool word = e.what == Event::Note || e.what == Event::War || e.what == Event::Demand;        // what governments say and do; ships and towns only when all of Europe talks of them
             // How a stranger orders his army; and what he has signed himself two weeks ago, now that it is done.

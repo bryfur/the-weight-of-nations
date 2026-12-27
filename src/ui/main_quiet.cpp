@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
     std::string data = std::getenv("WW2_DATA") ? std::getenv("WW2_DATA") : ".", country, start, error;
     int from = 0, days = 30;
     uint64_t seed = 0;
-    bool companies = false, all = false;
+    bool companies = false, all = false, digest = true;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto value = [&] { return i + 1 < argc ? argv[++i] : ""; };
@@ -25,7 +25,8 @@ int main(int argc, char** argv) {
         else if (a == "--seed") seed = std::strtoull(value(), nullptr, 10);
         else if (a == "--companies") companies = true;
         else if (a == "--all") all = true;
-        else return fprintf(stderr, "quiet [--country NAME] [--start ID] [--from DAY] [--days N] [--seed S] [--companies] [--all]\n"), 2;
+        else if (a == "--full-news") digest = false;
+        else return fprintf(stderr, "quiet [--country NAME] [--start ID] [--from DAY] [--days N] [--seed S] [--companies] [--all] [--full-news]\n"), 2;
     }
     setvbuf(stdout, nullptr, _IOLBF, 0);
     map::World world;
@@ -38,6 +39,7 @@ int main(int argc, char** argv) {
     printf("%s from %s\n", c.nations[me].name.c_str(), calendar::words(c.hour / 24).c_str());
     static const char* const kinds[] = {"", "war", "attacked", "division lost", "town lost", "a staff asks", "order arrived", "order carried out", "division ready", "a country gives up", "raid"};
     ui::Quiet q;
+    q.digest = digest;
     q.begin(c, me);
     using Clock = std::chrono::steady_clock;
     double month = 0, worst = 0;

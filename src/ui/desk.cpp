@@ -40,6 +40,8 @@ void Ui::take(app::Game& g, const app::Opening& o) {
             if (what == "west") w >> westFrom_;
             if (what == "found" && g.war) if (Found f; w >> f.hour >> f.cell >> f.hq >> f.warned >> f.thin && f.cell >= -1 && f.cell < int(g.war->ground->size()) && f.hq >= -1 && f.hq < int(g.war->hqs.size())) { std::getline(w >> std::ws, f.text); f.thin &= f.cell >= 0; if (!f.text.empty()) found_.push_back(f); }
             if (what == "tostaffs") toStaffs_ = true;
+            if (what == "fullnews") quiet_.digest = false;
+            if (what == "operation1" && g.war) operations_.read(w, *g.war, g.nation);
             if (what == "heardout") if (std::string who; w >> who) w >> heardOut_[who];
             if (what == "theirlead") if (int n = 0; w >> n) theirLead_ = uint8_t(n);
             if (what == "couldseen") for (std::string id; w >> id;) couldSeen_.insert(id);
@@ -70,6 +72,8 @@ void Ui::save(app::Game& g, savefile::File& f) {
     for (auto& [id, n] : put_) if (std::none_of(g.papers.begin(), g.papers.end(), [&](auto& q) { return q.id == id; })) o << "put " << id << ' ' << n << "\n";
     // What he has said once and holds: new divisions, quiet weeks, armies that go on.
     if (toStaffs_) o << "tostaffs\n";
+    if (!quiet_.digest) o << "fullnews\n";
+    operations_.write(o);
     for (auto& [who, at] : heardOut_) o << "heardout " << who << ' ' << at << "\n";
     if (theirLead_) o << "theirlead " << int(theirLead_) << "\n";
     if (!couldSeen_.empty()) { o << "couldseen"; for (auto& id : couldSeen_) o << ' ' << id; o << "\n"; }

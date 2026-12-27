@@ -224,6 +224,7 @@ void Ui::askAnswer(app::Game& g, int h, int what, const Hq::Option* o) {
     if (what == 2) {
         const Hq::Option copy = *o;
         if (const Reply r = c.approve(h, copy); !r) { refusal_ = capital(campaign::words(r.answer)), refusedAt_ = -1; return; }
+        operations_.approve(c, h);
         said = q.name + ": " + copy.name + (copy.days ? ", in " + days(copy.days) : "") + ".";
     } else if (what == 3) c.goOn(h), said = q.name + (q.runs && !q.phase && c.painted(q) ? " holds its front." : " continues.");
     else if (what == 1) c.trust(h), said = q.name + " follows its own plan.";
@@ -505,43 +506,148 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
     auto head = [&](const std::string& t) { rows.push_back({t, "", "", "", true}); };
     auto goTo = [this, &g](int h) { return [this, &g, h] { ordersOpen_ = false, g.formations = {kStaff + h}; if (const Base b = base(g, h); b.divisions) g.lookAt(b.at.x, b.at.y, 600e3); sound::play(sound::Cue::Paper); }; };
     const auto ask = askers(g), stand = forgotten(g), pool = c.pool();
-    if (!ask.empty() || !stand.empty() || !pool.empty()) head("Waiting for you");
-    for (int h : ask) rows.push_back({bare(c.hqs[size_t(h)].name), c.hqs[size_t(h)].said.empty() ? "It is waiting for your orders." : plain(c.hqs[size_t(h)].said), "", "answer", false, false, [this, &g, h] { ordersOpen_ = false, askOpen(g, h), askLater_.clear(), askLook(g), sound::play(sound::Cue::Paper); }, "orders:ask:" + c.hqs[size_t(h)].name});
-    if (!pool.empty()) rows.push_back({say("%zu new ", pool.size()) + c.formation(g.nation) + "s", "They are ready and have no army yet.", "", "assign them", false, false, [this, &g] { ordersOpen_ = false, askOpen(g, -1), sound::play(sound::Cue::Paper); }, "orders:pool"});
-    for (int i : stand) rows.push_back({bare(c.units[size_t(i)].name), doing(g, c.units[size_t(i)]), "", "under your command", false, false, [this, &g, i] { ordersOpen_ = false, g.formations = {i}; const Spot s = spot(g, g.war->units[size_t(i)].cell); g.lookAt(s.x, s.y, 300e3), sound::play(sound::Cue::Paper); }, "orders:division:" + c.units[size_t(i)].name});
-    if (toStaffs_) head("From now on"), rows.push_back({"New divisions", "The General Staff assigns them.", "", "ask me again", false, false, [this] { toStaffs_ = false, sound::play(sound::Cue::Pencil); }, "orders:tostaffs"});
-    size_t at = rows.size();
-    int idle = 0, led = 0;
-    for (size_t h = 0; h < c.hqs.size(); ++h) {
-        const Hq& q = c.hqs[h];
-        if (q.nation != g.nation || (q.level > 2 && !pencils_.count(int(h))) || under(g, int(h)).empty()) continue;
-        const std::string due = q.due >= 0 && (q.runs || q.orderIn >= 0 || q.leave == Hq::ByCourse) ? dateOf(q.due / 24).substr(0, dateOf(q.due / 24).rfind(' ')) : "";
-        const bool his = pencils_.count(int(h)) || q.held, course = c.waits && q.leave == Hq::ByCourse && !q.held;
-        if (his) rows.push_back({bare(q.name), sentence(g, directive(g, int(h))), due, stateOf(g, int(h)), false, q.wants == Hq::HeldUp, goTo(int(h)), "orders:" + q.name});
-        else if (course) rows.push_back({bare(q.name), q.chosen.name + ".", due, stateOf(g, int(h)), false, q.wants == Hq::HeldUp, goTo(int(h)), "orders:" + q.name});
-        else if (q.level == 2) c.waits && q.leave != Hq::ByStaff ? ++idle : ++led;
+    auto tab = [this](int page) { return [this, page] { hqTab_ = page, ordersTop_ = 0, sound::play(sound::Cue::Paper); }; };
+    using Member = Operations::Member;
+    if (hqTab_ == 0) {
+        head("Decisions");
+        std::vector<const app::Paper*> due;
+        for (auto& q : g.papers) if (q.kind == app::Paper::Question) due.push_back(&q);
+        std::stable_sort(due.begin(), due.end(), [](auto a, auto b) { return a->due < b->due; });
+        for (auto q : due) {
+            const int left = std::max(0, q->due - c.hour);
+            rows.push_back({q->from, q->title, left < 48 ? say("%d h", left) : days(left / 24), "answer", false, left <= 24,
+                [this, id = q->id] { ordersOpen_ = false, open_ = id, choice_ = -1, readTop_ = 0; }, "hq:paper:" + q->id});
+        }
+        if (!ask.empty() || !stand.empty() || !pool.empty())
+            rows.push_back({"Field orders", say("%zu requests, %zu unassigned, %zu independent", ask.size(), pool.size(), stand.size()), "", "review orders", false, !ask.empty(), tab(1), "hq:waiting"});
+        if (due.empty() && ask.empty() && stand.empty() && pool.empty()) rows.push_back({"Desk clear", "No papers or field orders waiting.", "", ""});
+        if (!pencils_.empty()) rows.push_back({"Unsigned orders", say("%zu plans still in pencil", pencils_.size()), "", "review orders", false, true, tab(1), "hq:drafts"});
+        head("Objectives and operations");
+        for (auto& step : steps_) if (!step.over && (step.to != "papers" || !due.empty())) {
+            rows.push_back({"Opening task", step.text, "", "take me there", false, false,
+                [this, &g, to = step.to] { ordersOpen_ = false; stepGo(g, to); }, "hq:step:" + step.to});
+        }
+        auto goals = [this] { ordersOpen_ = false, aims_ = true, aimsCame_ = false; };
+        if (!book_.running()) rows.push_back({"National aims", aimOffers_.empty() ? "Review available objectives" : aimOffers_.front().row.title, "", "open aims", false, false, goals, "hq:aims"});
+        for (auto& a : book_.all) if (a.state == aims::Aim::Runs)
+            rows.push_back({book_.row(c, a).title, book_.how(c, a), "", "open aims", false, false, goals, "hq:aim:" + a.id});
+        for (auto it = operations_.book.rbegin(); it != operations_.book.rend(); ++it) if (it->live() || it == operations_.book.rbegin()) {
+            const int blocked = it->count(Member::Blocked);
+            rows.push_back({Operations::name(it->serial), say("%d of %zu targets secured", it->count(Member::Reached), it->members.size()), "",
+                            blocked ? say("%d stalled", blocked) : it->live() ? "in progress" : "closed", false, blocked > 0, tab(2), "hq:plan:" + std::to_string(it->serial)});
+        }
+        if (operations_.book.empty()) rows.push_back({"First operation", "Plan an attack with one or more armies.", "", "plan", false, false, tab(2), "hq:first"});
+        int risks = 0;
+        for (size_t h = 0; h < c.hqs.size(); ++h) if (c.hqs[h].nation == g.nation && c.hqs[h].level == 2) {
+            int cut = 0, low = 0, tired = 0;
+            for (int i : under(g, int(h))) if (auto& u = c.units[size_t(i)]; u.inField()) {
+                if (u.cut >= 12) ++cut;
+                else if (c.stores(u) < 300) ++low;
+                else if (u.cohesion < 380) ++tired;
+            }
+            if (!cut && !low && !tired) continue;
+            if (!risks++) head("Armies at risk");
+            rows.push_back({bare(c.hqs[h].name), say("%d cut off, %d low on supplies, %d exhausted", cut, low, tired), "", "locate", false, true, goTo(int(h)), "hq:risk:" + std::to_string(h)});
+        }
+        int shown = 0;
+        for (auto it = news_.rbegin(); it != news_.rend() && shown < 5 && it->hour > c.hour - 24; ++it) if (it->weight > 0) {
+            if (!shown++) head("Latest dispatches    /    Last 24 hours");
+            rows.push_back({say("%02d:00", it->hour % 24), it->text, "", it->placed ? "locate" : "read", false, it->mark == 2,
+                [this, &g, n = *it] { ordersOpen_ = false; if (n.placed) g.lookAt(n.at.x, n.at.y, 600e3); call(g, n.text, "", n.at); }, "hq:news:" + std::to_string(shown)});
+        }
+    } else if (hqTab_ == 2) {
+        auto select = [this, &g](std::vector<int> selected) {
+            return [this, &g, selected] {
+                ordersOpen_ = false;
+                g.formations.clear();
+                for (int h : selected) g.formations.push_back(kStaff + h);
+                const Base b = base(g, selected.front());
+                if (b.divisions) g.lookAt(b.at.x, b.at.y, 900e3);
+            };
+        };
+        head("Next operation    /    " + Operations::name(operations_.next()));
+        rows.push_back({"Plan on the map", "Select armies, draw with X and sign together.", "", "return to map", false, false, [this] { ordersOpen_ = false; }, "hq:map"});
+        std::vector<int> drafts;
+        for (auto& [h, d] : pencils_) if (d.stance == Stance::Attack && d.objective >= 0) {
+            if (c.hqs[size_t(h)].level <= 2) drafts.push_back(h);
+            rows.push_back({bare(c.hqs[size_t(h)].name), sentence(g, d), "", "edit draft", false, false, goTo(h), "hq:draft:" + std::to_string(h)});
+        }
+        if (drafts.size() > 1) rows.push_back({"Joint attack", "Review timing, forces and acceptable losses.", "", "select drafts", false, false, select(drafts), "hq:joint"});
+        for (auto it = operations_.book.rbegin(); it != operations_.book.rend(); ++it) {
+            const auto& op = *it;
+            head(Operations::name(op.serial) + "    /    " + dateOf(op.start / 24) + say("    /    %d of %zu secured", op.count(Member::Reached), op.members.size()));
+            std::vector<int> live;
+            for (auto& a : op.members) if (a.live()) live.push_back(a.command);
+            if (live.size() > 1) rows.push_back({"Field command", say("%zu armies still committed", live.size()), "", "select together", false, false, select(live), "hq:group:" + std::to_string(op.serial)});
+            for (auto& a : op.members) {
+                if (size_t(a.command) >= c.hqs.size() || c.hqs[size_t(a.command)].nation != g.nation) continue;
+                const Hq& q = c.hqs[size_t(a.command)];
+                std::string status = a.state == Member::Reached ? "secured" : !a.live() ? "superseded" :
+                    Operations::course(q, a.target) ? (a.state == Member::Blocked ? "stalled" : "staff course") : q.prepared ? "awaiting war" : q.orderIn >= 0 ? say("orders in %d h", q.orderIn) : strikeState(g, a.command);
+                rows.push_back({bare(q.name), c.place(a.target) + say("    /    %d lost", a.loss), "", status.empty() ? "ordered" : status, false,
+                                a.state == Member::Blocked, goTo(a.command), "hq:army:" + std::to_string(op.serial) + ":" + std::to_string(a.command)});
+            }
+        }
+    } else if (hqTab_ == 3) {
+        head("Command responsibilities    /    Select a row to change it");
+        rows.push_back({"Army initiative", c.waits ? "Staff will replace courses and assign reserves" : "Have unassigned armies wait for you", "", c.waits ? "you decide" : "staff decide", false, false,
+            [this, &g] { g.war->setWaits(!g.war->waits); askClose(g); }, "hq:initiative"});
+        if (c.waits) rows.push_back({"New divisions", "Assign future reinforcements to armies", "", toStaffs_ ? "staff decide" : "ask me", false, false,
+            [this] { toStaffs_ = !toStaffs_; }, "hq:reinforcements"});
+        rows.push_back({"Battle command", "Offer battles for personal command", "", leadOn_ ? "offer to me" : "staff lead", false, false,
+            [this] { leadOn_ = !leadOn_; }, "hq:battles"});
+        head("Reports");
+        rows.push_back({"Foreign wars", "Minor powers off the map joining other wars", "", quiet_.digest ? "diary only" : "full alerts", false, false,
+            [this] { quiet_.digest = !quiet_.digest; }, "hq:foreign"});
+    } else {
+        if (!ask.empty() || !stand.empty() || !pool.empty()) head("Waiting for you");
+        for (int h : ask) rows.push_back({bare(c.hqs[size_t(h)].name), c.hqs[size_t(h)].said.empty() ? "It is waiting for your orders." : plain(c.hqs[size_t(h)].said), "", "answer", false, false, [this, &g, h] { ordersOpen_ = false, askOpen(g, h), askLater_.clear(), askLook(g), sound::play(sound::Cue::Paper); }, "orders:ask:" + c.hqs[size_t(h)].name});
+        if (!pool.empty()) rows.push_back({say("%zu new ", pool.size()) + c.formation(g.nation) + "s", "They are ready and have no army yet.", "", "assign them", false, false, [this, &g] { ordersOpen_ = false, askOpen(g, -1), sound::play(sound::Cue::Paper); }, "orders:pool"});
+        for (int i : stand) rows.push_back({bare(c.units[size_t(i)].name), doing(g, c.units[size_t(i)]), "", "under your command", false, false, [this, &g, i] { ordersOpen_ = false, g.formations = {i}; const Spot s = spot(g, g.war->units[size_t(i)].cell); g.lookAt(s.x, s.y, 300e3), sound::play(sound::Cue::Paper); }, "orders:division:" + c.units[size_t(i)].name});
+        if (toStaffs_) head("From now on"), rows.push_back({"New divisions", "The General Staff assigns them.", "", "ask me again", false, false, [this] { toStaffs_ = false, sound::play(sound::Cue::Pencil); }, "orders:tostaffs"});
+        size_t at = rows.size();
+        int idle = 0, led = 0;
+        for (size_t h = 0; h < c.hqs.size(); ++h) {
+            const Hq& q = c.hqs[h];
+            if (q.nation != g.nation || (q.level > 2 && !pencils_.count(int(h))) || under(g, int(h)).empty()) continue;
+            const std::string due = q.due >= 0 && (q.runs || q.orderIn >= 0 || q.leave == Hq::ByCourse) ? dateOf(q.due / 24).substr(0, dateOf(q.due / 24).rfind(' ')) : "";
+            const bool his = pencils_.count(int(h)) || q.held, course = c.waits && q.leave == Hq::ByCourse && !q.held;
+            if (his) rows.push_back({bare(q.name), sentence(g, directive(g, int(h))), due, stateOf(g, int(h)), false, q.wants == Hq::HeldUp, goTo(int(h)), "orders:" + q.name});
+            else if (course) rows.push_back({bare(q.name), q.chosen.name + ".", due, stateOf(g, int(h)), false, q.wants == Hq::HeldUp, goTo(int(h)), "orders:" + q.name});
+            else if (q.level == 2) c.waits && q.leave != Hq::ByStaff ? ++idle : ++led;
+        }
+        if (rows.size() > at) rows.insert(rows.begin() + long(at), Row{"Your orders", "", "", "", true});
+        if (led) {
+            head("Following their own plans");
+            for (size_t h = 0; h < c.hqs.size(); ++h) if (const Hq& q = c.hqs[h]; q.nation == g.nation && q.level == 2 && !q.held && !pencils_.count(int(h)) && !under(g, int(h)).empty() && (!c.waits || q.leave == Hq::ByStaff)) rows.push_back({bare(q.name), doing(g, int(h)), "", size_t(q.leg) < q.legs.size() && q.stance == Stance::Attack ? "to " + q.legs[size_t(q.leg)].name : "", false, false, goTo(int(h)), "orders:" + q.name});
+        }
+        for (size_t h = 0; h < c.hqs.size(); ++h) idle += c.hqs[h].nation == g.nation && c.hqs[h].level == 1 && c.apart(int(h)) && c.idles(int(h));
+        if (idle > int(ask.size())) {                              // whom he could still send somewhere
+            head("Holding where they stand");
+            for (size_t h = 0; h < c.hqs.size(); ++h) if (const Hq& q = c.hqs[h]; q.nation == g.nation && (q.level == 2 || (q.level == 1 && c.apart(int(h)))) && c.idles(int(h)) && q.orderIn < 0 && !pencils_.count(int(h)) && std::find(ask.begin(), ask.end(), int(h)) == ask.end()) if (const auto all = under(g, int(h)); !all.empty()) rows.push_back({bare(q.name), say(all.size() == 1 ? "%zu division" : "%zu divisions", all.size()) + (c.landmark(q.cell, g.nation) ? " around " + english(c.landmark(q.cell, g.nation)->name) : ""), "", c.nears(int(h)) ? "faces the enemy" : "no enemy in front", false, false, goTo(int(h)), "orders:" + q.name});
+        }
     }
-    if (rows.size() > at) rows.insert(rows.begin() + long(at), Row{"Your orders", "", "", "", true});
-    if (led) {
-        head("Following their own plans");
-        for (size_t h = 0; h < c.hqs.size(); ++h) if (const Hq& q = c.hqs[h]; q.nation == g.nation && q.level == 2 && !q.held && !pencils_.count(int(h)) && !under(g, int(h)).empty() && (!c.waits || q.leave == Hq::ByStaff)) rows.push_back({bare(q.name), doing(g, int(h)), "", size_t(q.leg) < q.legs.size() && q.stance == Stance::Attack ? "to " + q.legs[size_t(q.leg)].name : "", false, false, goTo(int(h)), "orders:" + q.name});
-    }
-    for (size_t h = 0; h < c.hqs.size(); ++h) idle += c.hqs[h].nation == g.nation && c.hqs[h].level == 1 && c.apart(int(h)) && c.idles(int(h));
-    if (idle > int(ask.size())) {                              // whom he could still send somewhere
-        head("Holding where they stand");
-        for (size_t h = 0; h < c.hqs.size(); ++h) if (const Hq& q = c.hqs[h]; q.nation == g.nation && (q.level == 2 || (q.level == 1 && c.apart(int(h)))) && c.idles(int(h)) && q.orderIn < 0 && !pencils_.count(int(h)) && std::find(ask.begin(), ask.end(), int(h)) == ask.end()) if (const auto all = under(g, int(h)); !all.empty()) rows.push_back({bare(q.name), say(all.size() == 1 ? "%zu division" : "%zu divisions", all.size()) + (c.landmark(q.cell, g.nation) ? " around " + english(c.landmark(q.cell, g.nation)->name) : ""), "", c.nears(int(h)) ? "faces the enemy" : "no enemy in front", false, false, goTo(int(h)), "orders:" + q.name});
-    }
-    const float s = p.s, l = std::max(1.0f, s), w = std::min(820 * s, p.v.w - 40 * s), step = 25 * s, h = std::min((float(std::max<size_t>(3, rows.size())) * 25 + 132) * s, p.v.h - 60 * s), x0 = std::floor(p.v.w / 2 - w / 2), y0 = std::floor(p.v.h / 2 - h / 2);
+    const float s = p.s, l = std::max(1.0f, s), w = std::min(820 * s, p.v.w - 40 * s), step = 25 * s, h = std::min((float(std::max<size_t>(3, rows.size())) * 25 + 168) * s, p.v.h - 60 * s), x0 = std::floor(p.v.w / 2 - w / 2), y0 = std::floor(p.v.h / 2 - h / 2);
     p.t.box(0, 0, p.v.w, p.v.h, rgb(0x000000, 60));
     hots_.push_back({{0, 0, p.v.w, p.v.h}, [this] { ordersOpen_ = false; }, {}});
     const Laid laid = lay(p, 35);
     p.sheet({x0, y0, x0 + w, y0 + h}, 35);
-    const float x = x0 + 32 * s, e = x0 + w - 32 * s, top = y0 + 72 * s, bottom = y0 + h - 54 * s;
+    const float x = x0 + 32 * s, e = x0 + w - 32 * s, top = y0 + 108 * s, bottom = y0 + h - 54 * s;
     const int room = std::max(1, int((bottom - top) / step));
     ordersTop_ = std::clamp(ordersTop_, 0, std::max(0, int(rows.size()) - room));
     hots_.push_back({{x0, y0, x0 + w, y0 + h}, {}, [this](int d) { ordersTop_ -= d; }, "orders"});
-    p.title(x, y0 + 44 * s, "Your orders", 32), p.sign(e, y0 + 44 * s, dateOf(c.hour / 24), 13, kFaint, Right);
+    p.title(x, y0 + 44 * s, "Headquarters", 32), p.sign(e, y0 + 44 * s, dateOf(c.hour / 24), 13, kFaint, Right);
     p.t.box(x, y0 + 58 * s, e, y0 + 58 * s + l, alpha(kInk, 0.7f));
+    constexpr const char* labels[] = {"Briefing", "Orders", "Operations", "Staff"};
+    constexpr const char* ids[] = {"hq:briefing", "hq:orders", "hq:operations", "hq:staff"};
+    const float width = (e - x) / 4;
+    for (int i = 0; i < 4; ++i)
+        button(p, {x + float(i) * width, y0 + 66 * s, x + float(i + 1) * width - 4 * s, y0 + 94 * s}, labels[i], 0, i == hqTab_, tab(i), kBlue, ids[i]);
+    button(p, {x, y0 + h - 42 * s, x + 212 * s, y0 + h - 16 * s}, "Run to next decision", 0, false, [this, &g] {
+        ordersOpen_ = false;
+        runDays(g);
+        if (run_.on) run_.decisions = true, run_.byDay = false, run_.until = g.war->hour + 31 * 24;
+    }, kBlue, "hq:run");
     if (rows.empty()) p.sign(x, top + 18 * s, "No orders yet. Select an army and press X to draw an attack.", 14);
     float y = top;
     auto fit = [&](std::string t, float size, float wide, Text::Face hand) { const size_t all = t.size(); while (t.size() > 4 && p.t.width(t, {size * s, 0, 0, hand == Text::Sign ? 0.012f : 0.0f, hand}) > wide - (t.size() < all ? 10 * s : 0)) chop(t); return t.size() < all ? t + "\u2026" : t; };
@@ -551,7 +657,7 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
         const Rect r{x - 8 * s, y, e + 8 * s, y + step};
         if (over(r)) p.t.box(r.x0, r.y0, r.x1, r.y1, kWash);
         p.sign(x, y + 17 * s, fit(k.who, 13.5f, 168 * s, Text::Sign), 13.5f);
-        p.sign(x + 178 * s, y + 17 * s, fit(k.what, 12.5f, e - x - 178 * s - 230 * s, Text::Typewriter), 12.5f, kBlue);
+        p.sign(x + 178 * s, y + 17 * s, fit(k.what, 12.5f, e - x - 178 * s - (k.when.empty() ? 160 : 230) * s, Text::Typewriter), 12.5f, kBlue);
         p.sign(e - 160 * s, y + 17 * s, k.when, 12, kInk, Right);
         p.sign(e, y + 17 * s, fit(k.state, 12.5f, 150 * s, Text::Sign), 12.5f, k.red ? kRed : k.state == "answer" || k.state == "assign them" || k.state == "ask me again" ? kBlue : kFaint, Right);
         hots_.push_back({r, k.click, [this](int d) { ordersTop_ -= d; }, k.name});

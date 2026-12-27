@@ -37,7 +37,7 @@ FetchContent_Declare(VulkanHeaders GIT_REPOSITORY https://github.com/KhronosGrou
 FetchContent_Declare(volk GIT_REPOSITORY https://github.com/zeux/volk GIT_TAG vulkan-sdk-1.4.370.0 GIT_SHALLOW ON SYSTEM)
 FetchContent_Declare(vma GIT_REPOSITORY https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator GIT_TAG v3.5.0 GIT_SHALLOW ON SYSTEM)
 FetchContent_Declare(stb GIT_REPOSITORY https://github.com/nothings/stb GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7 SYSTEM)
-set(STRATEGIKON_REVISION b04670757a594fd0a33aa27803759e8742bf53a0)
+set(STRATEGIKON_REVISION 2abdc183a0077fc7faf1a9cf4716bc1ba04a3a1f)
 FetchContent_Declare(strategikon
   GIT_REPOSITORY https://github.com/bryfur/strategikon.git
   GIT_TAG ${STRATEGIKON_REVISION})
@@ -115,7 +115,7 @@ enable_testing()
 add_test(NAME guarantee COMMAND test_states_program data/states guarantee)
 set_tests_properties(guarantee PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" TIMEOUT 125)
 # Fast checks without a map or a graphics device.
-foreach(name account arsenal ball bombs campaign command economy join music orders orderwalk pace pack physics research rules sharp shores slips stroke territory treaty)
+foreach(name account arsenal ball bombs campaign command economy headquarters join music orders orderwalk pace pack physics research rules sharp shores slips stroke territory treaty)
   add_test(NAME ${name} COMMAND test_${name}_program)
   set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" TIMEOUT 120)
 endforeach()

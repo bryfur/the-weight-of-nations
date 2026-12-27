@@ -175,6 +175,7 @@ bool Ui::signHand(app::Game& g) {
     }
     if (!any) return false;
     if (!sent.empty()) {
+        operations_.sign(c, orders);
         undo_.clear(), sound::play(sound::Cue::Stamp);          // what is sent is not taken back by an eraser
         std::string who;
         for (size_t i = 0; i < sent.size(); ++i) who += (i ? i + 1 == sent.size() ? " and " : ", " : "") + sent[i];
@@ -356,7 +357,7 @@ void Ui::handSheet(Paint& p, app::Game& g) {
     p.sheet(slip_, 6);
     hots_.push_back({slip_, {}, {}});
     const float x = slip_.x0 + 12 * s, r = x1 - 12 * s;
-    p.title(x, slip_.y0 + 27 * s, "Orders", 23), p.sign(r, slip_.y0 + 26 * s, who.size() == 1 ? std::string("1 army") : say("%zu armies", who.size()), 13, kFaint, Right);
+    p.title(x, slip_.y0 + 27 * s, pencil && !strikes.empty() ? Operations::name(operations_.next()) : "Orders", 23), p.sign(r, slip_.y0 + 26 * s, who.size() == 1 ? std::string("1 army") : say("%zu armies", who.size()), 13, kFaint, Right);
     p.t.box(x, slip_.y0 + 34 * s, r, slip_.y0 + 34 * s + l, alpha(kInk, 0.6f));
     float y = slip_.y0 + 52 * s;
     for (auto& t : words) p.type(x, y, t, 13.5f, pencil ? kBlue : kInk), y += 16 * s;

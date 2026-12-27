@@ -144,7 +144,7 @@ void Ui::putDown(app::Game& g) {
 void Ui::deskRow(Paint& p, app::Game& g, Rect r) {
     const campaign::Campaign& c = *g.war;
     struct Link { const char* word; const char* name; const char* hint; int count; bool on; std::function<void()> click; };
-    std::vector<Link> all{{"Orders", "hud:orders", "Your orders, and armies that wait for one", c.waits ? waitingFor(g) : 0, ordersOpen_, [this] { ordersOpen_ = !ordersOpen_, ordersTop_ = 0; }}};
+    std::vector<Link> all{{"HQ", "hud:orders", "Headquarters, orders, operations and staff", c.waits ? waitingFor(g) : 0, ordersOpen_, [this] { ordersOpen_ = !ordersOpen_, hqTab_ = ordersTop_ = 0; }}};
     if (c.calms) if (const auto quiet = lulls(g); !quiet.empty()) {     // not before there is one
         const auto ask = std::count_if(quiet.begin(), quiet.end(), [&](int h) { return c.hqs[size_t(h)].wish != campaign::Hq::Content; });
         all.push_back({"Quiet fronts", "hud:lull", "Quiet fronts: dig in, train, patrol, rest, raid", int(ask), lullLies(g), [this, &g] { lullOpen(g); }});

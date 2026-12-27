@@ -30,6 +30,7 @@ click @pool:staffs
 expect given: .* to the staffs
 wait 0.5
 click @hud:orders
+click @hq:orders
 meet @orders:tostaffs
 wait 0.3
 shot evening2
@@ -47,6 +48,7 @@ orders 400:00 plan
 expect goes on, as he said|staffs ask
 expect given: .* to the staffs, as he said
 click @hud:orders
+click @hq:orders
 click @orders:tostaffs
 wait 0.3
 no @orders:tostaffs

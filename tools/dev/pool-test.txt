@@ -15,6 +15,7 @@ through 30:00
 wait 0.5
 meet @ask:wait
 click @hud:orders
+click @hq:orders
 wait 0.3
 click @orders:pool
 wait 0.3

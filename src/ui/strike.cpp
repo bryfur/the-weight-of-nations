@@ -385,6 +385,7 @@ void Ui::strikeSheet(Paint& p, app::Game& g) {
             all.push_back({"On to " + c.place(cell), say("%d km, ", km) + (k.foe ? many(k.foe, "division") + " known on the way" : "no enemy known on the way") + ". " + (it == sent.end() ? "" : say("%zu divisions attack, %zu hold.", it->second.go.size(), it->second.stay.size())), "strike:on:" + c.place(cell), [this, &g, a, d] {
                 g.war->answer(a, Campaign::After::Hold), pencils_.erase(a);
                 const Reply r = g.war->direct(a, d);
+                if (r) operations_.sign(*g.war, {{a, d}});
                 if (!r) { refusal_ = capital(campaign::words(r.answer)), refusedAt_ = -1; return; }
                 const std::string t = g.war->hqs[size_t(a)].name + ": " + sentence(g, d);
                 news_.push_back({g.war->hour, t, 0, 1, true, base(g, a).at}), sound::play(sound::Cue::Stamp), g.report("answer: " + t);
