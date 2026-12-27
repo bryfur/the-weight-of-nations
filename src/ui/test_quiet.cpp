@@ -51,9 +51,14 @@ int main() {
     check(heed(fromTheLine("The raid at Pirmasens is back. They expect to attack here in two weeks. 9 of 120 men lost, 20 of theirs.")) == Heed::Stops, "and what prisoners say of an attack", 0);
     check(!extra, "a stop without a word", extra);
     check(fell >= 0, "Poland has fallen after days", (fell - c.start) / 24.0);
-    int land = 0;
-    for (int s : c.ground->landCells) land += c.owner[size_t(s)] == foe;
-    check(!land, "squares that a country without an army has taken back", land);
+    int land = 0, roadless = 0;
+    const auto& g = *c.ground;
+    for (int s : g.landCells) if (c.owner[size_t(s)] == foe) {
+        ++land;
+        if (!g.hard.empty() && !g.hard[size_t(s)] && !g.earth[size_t(s)]) ++roadless;
+    }
+    check(!roadless, "roadless squares still under Polish control after capitulation", roadless);
+    check(!land, "all squares still under Polish control after capitulation", land);
     check(calm > 24 && stirs * 10 <= calm, "hours of the quiet autumn in which a front is said to move, per cent", 100.0 * stirs / std::max(1, calm));
     late.begin(c, me);
     c.step();

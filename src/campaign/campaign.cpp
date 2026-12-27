@@ -358,7 +358,9 @@ void Campaign::hold() {
         // Police and border guards go by road, and as far as somebody can feed them: into a wilderness in the snow nobody follows the army by himself.
         float follows = 1;
         if (roads_ > 0 && !(ground->south() && ground->desert[size_t(c)])) { const Soil& s = soil(c); follows = std::min(1.0f, float(ground->hard[size_t(c)] + ground->earth[size_t(c)]) / roads_) * float(s.foot) / 100 * (haul[size_t(sides[0])] >= 0 && haul[size_t(sides[0])] < 250 ? 1.0f : 0.25f); }
-        if (unit(ground->name(c), 5) < float(n) * follows * (nations[o].fallen ? 0.14f : city ? 0.02f : 0.07f)) change.push_back({c, who});
+        // After capitulation, control of undefended land can pass on foot even where there is no road.
+        if (over) follows = std::max(follows, 0.25f);
+        if (unit(ground->name(c), 5) < float(n) * follows * (over ? 0.14f : city ? 0.02f : 0.07f)) change.push_back({c, who});
     }
     for (auto [c, n] : change) take(c, n);
 }
