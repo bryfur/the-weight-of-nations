@@ -421,6 +421,28 @@ void Ui::drawWar(Paint& p, app::Game& g) {
         const Pixel q = p.at(spot(g, k.cell));
         if (q.ok) for (float w : {4.5f, 2.2f}) p.cross(q.x, q.y, 7 * p.s, w * p.s, alpha(w > 3 ? kHalo : kRed, k.hours > 0 ? 0.45f : 1));
     }
+    // One label per operation, anchored on the selected or most urgent objective.
+    if (!drawing_ && plans_ != 2 && !skies_ && !waters_ && dist < 3.4e6) {
+        using Member = Operations::Member;
+        for (auto it = operations_.book.rbegin(); it != operations_.book.rend(); ++it) {
+            Pixel at{};
+            int priority = 0;
+            for (auto& a : it->members) if (a.live() && !pencils_.count(a.command)) {
+                const bool selected = std::any_of(hand.begin(), hand.end(), [&](const auto& k) { return k.hq == a.command; });
+                const int rank = 1 + 2 * int(selected) + int(a.state == Member::Blocked);
+                if (rank <= priority) continue;
+                const Pixel pt = p.at(spot(g, a.target));
+                if (pt.ok && pt.x > 65 * p.s && pt.x < p.v.w - 65 * p.s && pt.y > 60 * p.s && pt.y < p.v.h - 50 * p.s)
+                    priority = rank, at = pt;
+            }
+            if (!priority) continue;
+            const int blocked = it->count(Member::Blocked);
+            const std::string text = Operations::name(it->serial) + say("  %d/%zu", it->count(Member::Reached), it->members.size())
+                                   + (blocked ? say("  %d stopped", blocked) : "");
+            label(p, {{at.x, at.y - 24 * p.s, true}, {at.x, at.y + 33 * p.s, true}, {at.x, at.y - 44 * p.s, true}},
+                  text, blocked ? kRed : kBlue, priority >= 3);
+        }
+    }
     if (drawing_) drawPainted(p, g, live_, true);
     if (preview_ && previewCell_ >= 0 && (tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Rail) && previewUnit_ >= 0 && previewUnit_ < int(c.units.size())) {
         std::vector<Spot> way{spot(g, c.units[size_t(previewUnit_)].cell)};

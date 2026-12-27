@@ -88,6 +88,8 @@ const Ui::StrikeWords& Ui::strikeWords(Paint& p, const app::Game& g, const std::
     int stay = 0, foe = 0, longest = 0, lose = 0, ready = 0, open = 0, all = 0, going = 0;
     float after = 0, before = 0, km = 0;
     double shells = 0, rest = 0;
+    int64_t tons = 0;
+    int cut = 0, low = 0;
     std::string bad;
     int worst = 0;
     bool drafts = false, pending = false, pencil = false;       // drafts: something is still to be signed or told off
@@ -107,7 +109,12 @@ const Ui::StrikeWords& Ui::strikeWords(Paint& p, const app::Game& g, const std::
         w.limit += told ? c.limit(h, orders[k].price, q.phase == Hq::Stands) : r.limit;        // let go on after it has stopped, it pays anew
         const Spot at = base(g, h).at;
         going_.insert(going_.end(), who.begin(), who.end());
-        for (int i : who) { const Unit& u = c.units[size_t(i)]; const Spot s = spot(g, u.cell); w.men += u.men, shells += c.stores(u), rest += u.cohesion, ready += std::hypot(s.x - at.x, s.y - at.y) < 45e3; }
+        for (int i : who) {
+            const Unit& u = c.units[size_t(i)];
+            const Spot s = spot(g, u.cell);
+            tons += c.wants(u), cut += u.cut >= 12, low += c.stores(u) < 300;
+            w.men += u.men, shells += c.stores(u), rest += u.cohesion, ready += std::hypot(s.x - at.x, s.y - at.y) < 45e3;
+        }
         for (int i : under(g, h)) all += !c.types[size_t(c.units[size_t(i)].type)].local;
     }
     const Hq& q = c.hqs[size_t(list[0])];
@@ -131,19 +138,36 @@ const Ui::StrikeWords& Ui::strikeWords(Paint& p, const app::Game& g, const std::
     if (stay && !war) add("Some divisions keep holding the front, the others attack: the more, the higher the losses you accept.");
     // Three lines: who goes, what it takes, what speaks against it most. The rest under "More".
     else if (stay || (open && war)) fact("Attack", stay ? divisions(w.go) + ", " + thousands(about(w.men)) + " men" : w.go == 1 ? "its only division" : say("all %d divisions, none stays behind", w.go));
-    if (war || foe) fact("Estimate", days(longest) + ", " + (lose < 100 ? std::string("few losses") : thousands(about(lose)) + " to " + thousands(about(lose * 5 / 2)) + " lost"));
+    if (pencil && !foe) {
+        w.verdict = "Enemy strength unknown";
+        w.mood = 0;
+        fact("March", days(longest) + " if unopposed");
+    } else if (war || foe) fact("Estimate", days(longest) + ", " + (lose < 100 ? std::string("few losses") : thousands(about(lose)) + " to " + thousands(about(lose * 5 / 2)) + " lost"));
     const GroundWords earth = war || foe ? groundWords(g, going_, orders[0].objective, longest) : GroundWords{};
     if (!earth.text.empty()) fact("Ground", earth.text, earth.bad);
     const bool thin = stay && after > 6, late = war && w.go && ready < w.go, short_ = war && w.go && (shells / w.go < 800 || rest / w.go < 800);
     const std::string state = short_ ? say("supplies %d %%, cohesion %d %%", int(shells / w.go / 10), int(rest / w.go / 10)) : "", come = late ? ready ? say("%d of the %d must still come up", w.go - ready, w.go) : w.go == 1 ? "it must still come up" : "they must still come up" : "";
-    if (!bad.empty()) add(bad, true);
+    if (pencil) {
+        fact("Supply", thousands(tons) + say(" t/day now, %d %% stocked", int(shells / w.go / 10)), cut || low);
+        if (!bad.empty()) add(bad, true);
+        else if (cut) fact("Advice", "Reopen the supply line first.", true);
+        else if (low) fact("Advice", say("Resupply %d depleted division%s.", low, low == 1 ? "" : "s"), true);
+        else if (worst && w.mood < 0) fact("Advice", "Concentrate forces or change route.", true);
+        else if (thin) fact("Advice", "Leave more men to hold the line.", true);
+        else if (short_) fact("Advice", shells < rest ? "Let supplies catch up first." : "Rest the men before attacking.", true);
+        else if (late) fact("Advice", "Allow time to assemble.", false);
+        else if (!foe) fact("Advice", "Scout the route before committing.");
+        if (!w.verdict.empty() && bad.empty() && (cut || low)) w.verdict = "Supply at risk", w.mood = -1;
+    } else if (!bad.empty()) add(bad, true);
     else if (worst && w.mood < 0) fact("But", "at the hardest place " + against(worst), true);
     else if (thin) fact("But", say("the front keeps a battalion every %.0f km", double(after)), true);
     else if (short_) fact("But", state, true);
     else if (worst && !w.mood) fact("But", "at the hardest place " + against(worst));
     else if (late) fact("But", come);
     w.main = int(w.facts.size());
-    if (war || foe) fact("On the way", say("%d km, ", int(km + 0.5)) + (foe ? many(foe, "division") + " of the enemy" : "no enemy known"));
+    if (pencil && !foe) fact("Losses", "No reliable estimate without contact.");
+    if (pencil && worst) fact("Odds", against(worst) + " at the hardest point", w.mood < 0);
+    if (pencil || war || foe) fact("On the way", say("%d km, ", int(km + 0.5)) + (foe ? many(foe, "division") + " of the enemy" : "no enemy known"));
     if (stay && war) fact("Hold", divisions(stay) + say(", a battalion every %.0f km", double(after)), thin);
     if (stay && war && others > 0 && !open) fact("Not there", divisions(others) + ", on the way or elsewhere");
     if (!earth.more.empty()) fact("Later", earth.more);

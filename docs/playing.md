@@ -68,3 +68,21 @@ relevant page or locate a formation. The last five dispatches from the past day 
 **Run to next decision** skips routine order receipts and the daily pause on a moving
 front. It still stops for threats, urgent questions and enabled alerts, with a limit of
 31 days. Click or press a key to interrupt it. **N** retains the daily limit on moving fronts.
+
+### Reading an operation
+
+For a joint attack, select the first army and Shift-click the others. Press **X** and
+draw the line you want them to reach. Before pressing **Start**, check the staff card.
+Supply shows the attacking formations' current demand in tonnes per day and their average
+stock level. The estimate uses reported opposition. When enemy strength is unknown, the
+card gives an unopposed march time. Scout the route before relying on it.
+
+The blue label beside the objective shows the operation name and number of assignments
+secured. Red indicates that at least one army has stopped. Open **Army → HQ → Operations**
+to review the obstacle or select the armies together. The report keeps the first deadline
+and expected losses once the staff assigns forces. Changing orders can end an assignment
+without taking its objective.
+
+An after-action report records elapsed time since signing, losses, objectives secured and
+the last reported setback for each army. Select a finished assignment to revisit its target.
+An older save can lack forecasts and finishing times for past attacks.

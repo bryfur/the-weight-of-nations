@@ -1,6 +1,7 @@
 // The war above the battles: the same table with other papers. Which armies there are and what they are about, the war
 // diary with what matters at the height one looks from, the books of losses, the report every morning, and the end.
 #include "ui.hpp"
+#include "debrief.hpp"
 #include "states/phrase.hpp"
 #include <array>
 #include "sound/cue.hpp"
@@ -422,7 +423,12 @@ void Ui::warUpdate(app::Game& g) {
     if (!g.war) return;
     Campaign& c = *g.war;
     if (c.hour < warHour_ || c.events.size() < warHeard_) warBegin(g);         // it was begun again
-    operations_.update(c, g.nation);
+    // Report only the transition. Loaded and already archived operations stay quiet.
+    for (auto op : operations_.update(c, g.nation)) {
+        const std::string line = Operations::name(op->serial) + "   " + debrief::outcome(*op) + ". " + debrief::summary(*op) + ".";
+        news_.push_back({c.hour, line, 0, 1, true, spot(g, op->members.front().target)});
+        g.report("after action " + line);
+    }
     for (; warHeard_ < c.events.size(); ++warHeard_) hear(g, Event(c.events[warHeard_]));
     // The years of peace have their own speeds. While a crisis of ours lasts the days go by a little more slowly, a day in eight seconds at the most, and as before when it is over:
     // at the speeds of a war the two weeks after the Rhineland took ten minutes in which nobody asked him anything.

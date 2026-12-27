@@ -1,0 +1,40 @@
+# start: --front
+# Plan a joint attack before the invasion of Poland. Verify that one operation covers all three armies.
+wait 1
+click @menu:New_war
+click @list:DE
+click @choose:begin
+wait 1
+try @read:away
+wait 0.3
+try @decide:yes
+wait 0.5
+try @ask:later
+try @lesson:no
+look 18.9:51.1 620000
+wait 0.5
+click @army:14th_Army
+keydown shift
+click @army:10th_Army
+click @army:8th_Army
+keyup shift
+wait 0.3
+key x
+stroke 19.4:51.75 19.7:51.4 20.0:50.9 20.0:50.05
+expect painted: goal line, 3 armies
+wait 0.3
+meet @hard:2
+click @hard:2
+wait 0.3
+shot operation-draft
+click @button:Start
+expect directive 8th Army: Attack
+expect directive 10th Army: Attack
+expect directive 14th Army: Attack
+wait 0.3
+key Escape
+shot operation-map
+click @hud:orders
+click @hq:operations
+meet @hq:group:1
+shot operation-field

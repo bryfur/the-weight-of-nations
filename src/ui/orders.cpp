@@ -2,6 +2,7 @@
 // in pencil; the slip of the new divisions, which he gives to somebody; and the page "Your orders", with who waits for him. An answer is one click.
 #include "sound/cue.hpp"
 #include "ui.hpp"
+#include "debrief.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 
@@ -533,7 +534,7 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
             rows.push_back({book_.row(c, a).title, book_.how(c, a), "", "open aims", false, false, goals, "hq:aim:" + a.id});
         for (auto it = operations_.book.rbegin(); it != operations_.book.rend(); ++it) if (it->live() || it == operations_.book.rbegin()) {
             const int blocked = it->count(Member::Blocked);
-            rows.push_back({Operations::name(it->serial), say("%d of %zu targets secured", it->count(Member::Reached), it->members.size()), "",
+            rows.push_back({Operations::name(it->serial), debrief::summary(*it), "",
                             blocked ? say("%d stalled", blocked) : it->live() ? "in progress" : "closed", false, blocked > 0, tab(2), "hq:plan:" + std::to_string(it->serial)});
         }
         if (operations_.book.empty()) rows.push_back({"First operation", "Plan an attack with one or more armies.", "", "plan", false, false, tab(2), "hq:first"});
@@ -575,7 +576,8 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
         if (drafts.size() > 1) rows.push_back({"Joint attack", "Review timing, forces and acceptable losses.", "", "select drafts", false, false, select(drafts), "hq:joint"});
         for (auto it = operations_.book.rbegin(); it != operations_.book.rend(); ++it) {
             const auto& op = *it;
-            head(Operations::name(op.serial) + "    /    " + dateOf(op.start / 24) + say("    /    %d of %zu secured", op.count(Member::Reached), op.members.size()));
+            head(Operations::name(op.serial) + "    /    " + dateOf(op.start / 24) + (op.live() ? "    /    Field report" : "    /    After-action report"));
+            rows.push_back({debrief::outcome(op), debrief::summary(op), "", op.live() ? debrief::duration(c.hour - op.start) + " elapsed" : "closed"});
             std::vector<int> live;
             for (auto& a : op.members) if (a.live()) live.push_back(a.command);
             if (live.size() > 1) rows.push_back({"Field command", say("%zu armies still committed", live.size()), "", "select together", false, false, select(live), "hq:group:" + std::to_string(op.serial)});
@@ -584,8 +586,26 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
                 const Hq& q = c.hqs[size_t(a.command)];
                 std::string status = a.state == Member::Reached ? "secured" : !a.live() ? "superseded" :
                     Operations::course(q, a.target) ? (a.state == Member::Blocked ? "stalled" : "staff course") : q.prepared ? "awaiting war" : q.orderIn >= 0 ? say("orders in %d h", q.orderIn) : strikeState(g, a.command);
+                const auto focus = [this, &g, cell = a.target] {
+                    const Spot at = spot(g, cell);
+                    ordersOpen_ = false;
+                    g.lookAt(at.x, at.y, 400e3);
+                };
+                const std::string id = std::to_string(op.serial) + ":" + std::to_string(a.command);
                 rows.push_back({bare(q.name), c.place(a.target) + say("    /    %d lost", a.loss), "", status.empty() ? "ordered" : status, false,
-                                a.state == Member::Blocked, goTo(a.command), "hq:army:" + std::to_string(op.serial) + ":" + std::to_string(a.command)});
+                                a.state == Member::Blocked, a.live() ? std::function<void()>(goTo(a.command)) : std::function<void()>(focus), "hq:army:" + id});
+                const std::string timing = debrief::timing(a, c.hour);
+                if (!timing.empty()) {
+                    const std::string estimate = a.expectedLoss < 0 ? "Staff deadline" : a.expectedLoss < 100 ? "Few losses expected" :
+                        "Expected losses " + thousands(a.expectedLoss) + " to " + thousands(int64_t(a.expectedLoss) * 5 / 2);
+                    rows.push_back({"Original forecast", estimate, "", timing, false, (a.live() ? c.hour : a.finished) > a.expected, focus, "hq:forecast:" + id});
+                }
+                if (a.state == Member::Blocked || a.setback) {
+                    const bool stopped = a.state == Member::Blocked;
+                    const std::string reason = debrief::obstacle(a.setback);
+                    rows.push_back({stopped ? "Staff advice" : "Last setback", stopped ? debrief::advice(a.setback) : reason,
+                                    "", stopped ? reason : "", false, stopped, goTo(a.command), "hq:advice:" + id});
+                }
             }
         }
     } else if (hqTab_ == 3) {

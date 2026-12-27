@@ -41,7 +41,7 @@ void Ui::take(app::Game& g, const app::Opening& o) {
             if (what == "found" && g.war) if (Found f; w >> f.hour >> f.cell >> f.hq >> f.warned >> f.thin && f.cell >= -1 && f.cell < int(g.war->ground->size()) && f.hq >= -1 && f.hq < int(g.war->hqs.size())) { std::getline(w >> std::ws, f.text); f.thin &= f.cell >= 0; if (!f.text.empty()) found_.push_back(f); }
             if (what == "tostaffs") toStaffs_ = true;
             if (what == "fullnews") quiet_.digest = false;
-            if (what == "operation1" && g.war) operations_.read(w, *g.war, g.nation);
+            if ((what == "operation1" || what == "operation2") && g.war) operations_.read(w, *g.war, g.nation, what == "operation2");
             if (what == "heardout") if (std::string who; w >> who) w >> heardOut_[who];
             if (what == "theirlead") if (int n = 0; w >> n) theirLead_ = uint8_t(n);
             if (what == "couldseen") for (std::string id; w >> id;) couldSeen_.insert(id);
