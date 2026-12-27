@@ -1,4 +1,4 @@
-# ww2-rts (working name)
+# The Weight of Nations
 
 A grand strategy game of the Second World War in real time. You run a country from its cabinet table, and you can go
 down from the globe to a single field and see the men who carry out what you signed.
@@ -23,6 +23,15 @@ The crimes of the states in this war are part of its record. The game tells them
 them a choice, a bonus or a price.
 
 It is being built, and changes every day. The map data (several gigabytes) is not in this repository.
+
+## Strategikon
+
+The supreme command uses [Strategikon](https://github.com/bryfur/strategikon)
+to allocate forces. The game supplies doctrine, theatre priorities and travel
+costs. CMake fetches a pinned engine revision for native and browser builds.
+To develop both projects side by side, pass
+`-DFETCHCONTENT_SOURCE_DIR_STRATEGIKON=/absolute/path/to/strategikon`
+when configuring CMake.
 
 ## Read more
 

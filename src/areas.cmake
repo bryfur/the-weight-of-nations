@@ -33,8 +33,12 @@ area(arsenal)                                   # what a weapon of one's own can
 target_link_libraries(arsenal PUBLIC maths)
 area(peace)                                     # how a war ends, and what comes after: docs/peace.md
 target_link_libraries(peace PUBLIC states)
-area(command)                                   # the sum by which one army is shared out: depends on nothing
-target_link_libraries(command PUBLIC maths)
+FetchContent_Declare(strategikon
+  GIT_REPOSITORY https://github.com/bryfur/strategikon.git
+  GIT_TAG ca6a79ecb09558cd56f1e76a3d00a5ceb280048c)
+FetchContent_MakeAvailable(strategikon)
+area(command)
+target_link_libraries(command PUBLIC maths PRIVATE Strategikon::Strategikon)
 area(campaign)                                  # the whole theatre
 target_link_libraries(campaign PUBLIC scenario sim nation peace states command research arsenal navy worldmap)
 area(physics)                                   # what follows from a battle to be seen: docs/physics.md

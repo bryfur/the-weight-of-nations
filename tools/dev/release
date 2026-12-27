@@ -27,7 +27,7 @@ echo "$v" > "$to.new/VERSION"
 printf '#!/bin/bash\ncd "$(dirname "$(readlink -f "$0")")" && WW2_DATA="$PWD/map" exec ./ww2 "$@"\n' > "$to.new/play"; chmod +x "$to.new/play"
 rm -rf "$to.old"; [ ! -d "$to" ] || mv "$to" "$to.old"; mv "$to.new" "$to"; rm -rf "$to.old"
 mkdir -p ~/.local/share/applications
-printf '[Desktop Entry]\nType=Application\nName=WW2 (working title)\nComment=Europe, 1 September 1939\nExec=%s/play\nPath=%s\nCategories=Game;StrategyGame;\nTerminal=false\n' "$to" "$to" > ~/.local/share/applications/ww2-rts.desktop
+printf '[Desktop Entry]\nType=Application\nName=The Weight of Nations\nComment=Europe, 1 September 1939\nExec=%s/play\nPath=%s\nCategories=Game;StrategyGame;\nTerminal=false\n' "$to" "$to" > ~/.local/share/applications/ww2-rts.desktop
 echo "installed $v in $to"; ls -la "$to" "$to/map"
 R
 # The installed copy starts once, as the owner would start it, for some seconds. No more: the owner wants no long tests (23 December 2026).

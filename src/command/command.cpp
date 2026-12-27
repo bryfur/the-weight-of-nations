@@ -5,6 +5,7 @@
 //   gain of a move                = worth where it goes - worth where it leaves (bare) - price of the way - change
 #include "command.hpp"
 #include <algorithm>
+#include <strategikon/allocation.hpp>
 
 namespace command {
 namespace {
@@ -49,13 +50,6 @@ struct Sum {
     }
     bool gives(size_t a, const std::vector<int32_t>& x) const { return x[a] - share >= p[a].stays && x[a] >= share; }
     int gain(size_t a, size_t b, const std::vector<int32_t>& x, int change) const { return good(b, x[b]) - good(a, x[a] - share) - price(a, b) - change; }
-    // The best move there is, -1: none is worth it.
-    int best(const std::vector<int32_t>& x, int change, size_t& from, size_t& to) const {
-        int most = 0;
-        bool any = false;
-        for (size_t b = 0; b < p.size(); ++b) if (good(b, x[b]) > change) for (size_t a = 0; a < p.size(); ++a) if (a != b && gives(a, x)) if (const int g = gain(a, b, x, change); g > most) most = g, from = a, to = b, any = true;
-        return any ? most : -1;
-    }
 };
 }  // namespace
 
@@ -85,20 +79,14 @@ Plan make(const Doctrine& d, const std::vector<Place>& places, int32_t share, bo
     const Sum sum{d, places, share, decides(places)};
     const int change = event ? kChangeAtOnce : kChange;
     const size_t n = places.size();
-    std::vector<int32_t> x(n);
-    for (size_t i = 0; i < n; ++i) x[i] = places[i].here;
-    std::vector<int32_t> flow(n * n);
-    std::vector<int16_t> next(n, -1);
-    for (int k = 0; k < kMoves; ++k) {
-        size_t a = 0, b = 0;
-        if (sum.best(x, change, a, b) < 0) break;
-        // Who else would have had it?
-        int second = 0;
-        for (size_t o = 0; o < n; ++o) if (o != b && o != a && !(flow[b * n + o] > 0)) if (const int g = sum.gain(a, o, x, change); g > second) second = g, next[b] = int16_t(o);
-        x[a] -= share, x[b] += share, plan.moved += share;
-        const int32_t back = std::min(share, flow[b * n + a]);           // what came from there a moment ago stays there
-        flow[b * n + a] -= back, flow[a * n + b] += share - back;
-    }
+    std::vector<strategikon::Pool> pools;
+    pools.reserve(n);
+    for (const Place& p : places) pools.push_back({p.here, p.stays});
+    const auto allocation = strategikon::allocate(pools, share, kMoves, change,
+        [&](size_t i, int32_t there) { return sum.good(i, there); },
+        [&](size_t a, size_t b) { return sum.price(a, b); });
+    const auto& x = allocation.amounts;
+    plan.moved = int32_t(allocation.moved);
     for (size_t i = 0; i < n; ++i) {
         const Place& p = places[i];
         Line l;
@@ -108,8 +96,8 @@ Plan make(const Doctrine& d, const std::vector<Place>& places, int32_t share, bo
         l.threat = int16_t(std::clamp(log2of(opposite(p), now), -900, 900)), l.worth = int16_t(sum.good(i, x[i]));
         l.ratio = int16_t(std::min<int64_t>(999, int64_t(opposite(p)) * 100 / std::max(1, now)));
         int32_t most = 0;
-        for (size_t o = 0; o < n; ++o) for (const int32_t f : {flow[o * n + i], flow[i * n + o]}) if (f > most) most = f, l.with = places[o].id, l.flow = f;
-        if (next[i] >= 0) l.next = places[size_t(next[i])].id;
+        for (size_t o = 0; o < n; ++o) for (const int32_t f : {allocation.flow(o, i), allocation.flow(i, o)}) if (f > most) most = f, l.with = places[o].id, l.flow = f;
+        if (const auto next = allocation.alternative[i]; next != strategikon::Allocation::none) l.next = places[next].id;
         // How much stronger would he have to be there before more went?
         if (p.kind != Kind::Home && p.his > 0) for (const int f : {110, 125, 150, 200, 300, 400}) {
             std::vector<Place> other = places;

@@ -683,7 +683,7 @@ int App::run(const Options& o) {
     if (auto w = map::Weather::of(world_.folder + (o.chart.empty() ? "europe" : o.chart) + ".sky", error)) weather_ = std::move(w); else fprintf(stderr, "%s: the sky stays clear\n", error.c_str());
     if (screen) {
         if (!SDL_Init(SDL_INIT_VIDEO)) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
-        window_ = SDL_CreateWindow("ww2", 1600, 900, Gpu::windowFlags() | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (o.windowed ? 0 : SDL_WINDOW_MAXIMIZED));
+        window_ = SDL_CreateWindow("The Weight of Nations", 1600, 900, Gpu::windowFlags() | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (o.windowed ? 0 : SDL_WINDOW_MAXIMIZED));
         if (!window_) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
     }
     gpu_.init(window_, uint32_t(o.width), uint32_t(o.height), o.validate);
@@ -732,7 +732,7 @@ int App::run(const Options& o) {
     { app::View v = view(0); for (auto& l : layers_) l->init(v, game_); }
     if (!game_.broken.empty()) {                                 // a file of data/ that somebody has written wrongly: never a game without politics, books or ships. In the browser the page shows what begins with "ww2: "
         fprintf(stderr, "ww2: The game cannot begin. %s\n", game_.broken.c_str());
-        if (screen) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "WW2", ("The game cannot begin.\n\n" + game_.broken).c_str(), window_);
+        if (screen) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "The Weight of Nations", ("The game cannot begin.\n\n" + game_.broken).c_str(), window_);
         return 1;
     }
     if (!screen && (std::getenv("WW2_ASIA") || std::any_of(o.shots.begin(), o.shots.end(), [](const Shot& s) { return s.lon >= 60; }))) await();         // pictures wait for it, if they are of it

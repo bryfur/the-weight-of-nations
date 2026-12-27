@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key><string>WW2</string>
-	<key>CFBundleDisplayName</key><string>WW2</string>
+	<key>CFBundleDisplayName</key><string>The Weight of Nations</string>
 	<key>CFBundleIdentifier</key><string>net.ww2-rts.game</string>
 	<key>CFBundleExecutable</key><string>WW2</string>
 	<key>CFBundleIconFile</key><string>ww2.icns</string>
