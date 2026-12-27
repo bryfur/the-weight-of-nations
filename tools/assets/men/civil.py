@@ -22,6 +22,7 @@ WOMAN = np.array([(0.735, 1.05, 1.08, 1.02), (0.90, 1.03, 1.10, 1.04), (1.045, 0
 OLD = np.array([(0.735, 1.02, 0.98, 1.0), (1.05, 1.18, 0.95, 1.02), (1.25, 1.0, 1.08, 0.97), (1.40, 0.92, 1.14, 0.95), (1.50, 1.0, 1.05, 1.0)])
 STOUT = np.array([(0.735, 1.08, 1.04, 1.05), (1.05, 1.42, 1.06, 1.16), (1.25, 1.14, 1.04, 1.06), (1.50, 1.0, 1.0, 1.0)])
 SIZE = {}
+HAIR, HIGHER = None, 0.0                        # set by wardrobe.py: hair over a head that has a shape, and how much higher hats sit on it
 
 
 # ---- What only civilians wear ----
@@ -68,11 +69,12 @@ def scarf(m, q, tint, chart='cloth', under='brown'):
     if np.cross(p[t[1]] - p[t[0]], p[t[2]] - p[t[0]])[2] < 0:
         F = [f[::-1] for f in F]
     m.add(P, U, F, tint, ON, 60, close=False)
-    n = 8 if q == 0 else 5                                                    # her hair at the brow, under it
-    w = np.radians(np.linspace(-84, 84, n))
-    P = np.concatenate([ring(V(0.008, 0, z), X, Y, f, r, phis=w) for z, f, r in ((1.691, 0.097, 0.086), (1.732 if q == 0 else 1.722, 0.076, 0.070))])
-    F = [(j, j + 1, n + j + 1, n + j) for j in range(n - 1)]
-    m.add(P, C['hair'].at(np.tile(np.linspace(0, 1, n), 2), np.repeat((0.0, 0.5), n)), F, HAIRS[under], ON, 60, close=False)
+    n = 0 if HAIR else 8 if q == 0 else 5                                     # her hair at the brow, under it
+    if n:
+        w = np.radians(np.linspace(-84, 84, n))
+        P = np.concatenate([ring(V(0.008, 0, z), X, Y, f, r, phis=w) for z, f, r in ((1.691, 0.097, 0.086), (1.732 if q == 0 else 1.722, 0.076, 0.070))])
+        F = [(j, j + 1, n + j + 1, n + j) for j in range(n - 1)]
+        m.add(P, C['hair'].at(np.tile(np.linspace(0, 1, n), 2), np.repeat((0.0, 0.5), n)), F, HAIRS[under], ON, 60, close=False)
     n = 5 if q == 0 else 3                                                    # the corner behind, over the collar
     rows = ((1.690, 0.092, -0.121), (1.590, 0.094, -0.123), (1.485, 0.062, -0.136), (1.385, 0.006, -0.144)) if q == 0 else ((1.690, 0.092, -0.121), (1.560, 0.092, -0.126), (1.385, 0.008, -0.144))
     P, U = [], []
@@ -96,6 +98,8 @@ def scarf(m, q, tint, chart='cloth', under='brown'):
 
 def hair(m, q, tint, kind='bun'):
     """A woman's or a child's hair: drawn back into a knot, short, or in a plait."""
+    if HAIR and q < 2:
+        return HAIR(m, q, tint, kind)
     m.kind = 'leather'
     g.dome(m, q, tint, [(1.690, 0.096, 0.106, 0.082), (1.740, 0.092, 0.106, 0.081), (1.782, 0.052, 0.066, 0.048)], 1.794, chart='hair', kind='leather')
     if q > 1:
@@ -197,12 +201,12 @@ def shawl(m, q, tint):
     if q > 2:
         return
     m.kind = 'cloth'
-    ph = around((12, 7, 5)[q])
+    ph = around((16, 11, 5)[q])
     r = [torso_ring(1.20, ph, 0.030), torso_ring(1.33, ph, 0.040), torso_ring(1.43, ph, 0.034), torso_ring(1.495, ph, 0.014)]
     r[0][:, 2] -= 0.05 * np.abs(np.cos(ph))     # longer before and behind
     for k in (1, 2):
         r[k][:, 1] *= 1.16
-    if q:
+    if q > 1:
         r = r[::3]
     loft(m, r, C['cloth'] if q <= 1 else C['plain'], tint, lambda p: (CHEST, CLAV + ARM[int(p[1] < 0)], 0.75))
 
@@ -224,7 +228,10 @@ def person(q, d):
     start = 0
     b.head(m, q, s, d.get('covered', 1.74))
     for f in d['head']:
+        since = len(m.p)
         f(m, q)
+        if HIGHER and getattr(f, 'of', None) not in (hair, scarf, beard):
+            m.p[since:] = [p + V(0, 0, HIGHER) for p in m.p[since:]]
     if big != 1.0:                              # a child's head
         m.p = [np.where((np.arange(len(p)) >= 0)[:, None], V(0, 0, 1.53) + (p - V(0, 0, 1.53)) * big, p) for p in m.p]
     b.hands(m, q, s)
@@ -251,7 +258,12 @@ def person(q, d):
     return settle(m)
 
 
-has = lambda f, *a, **k: lambda m, q: f(m, q, *a, **k)
+def has(f, *a, **k):
+    h = lambda m, q: f(m, q, *a, **k)
+    h.of = f
+    return h
+
+
 JACKET, COAT, KAPOTA = dict(hem=0.74), dict(hem=0.42, z0=0.34, flare=0.040), dict(hem=0.30, z0=0.34, flare=0.050)
 
 

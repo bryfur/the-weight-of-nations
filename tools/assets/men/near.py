@@ -157,15 +157,50 @@ class Garment:
             on = good & np.repeat(fp == k, 2)
             s = self.page.sheet(f'{self.name}{k}', hi[0] - lo[0], hi[1] - lo[1], rgb=rgb, seed=seed + k, x0=lo[0], z0=lo[1])
             q = (U[on] - lo) / (hi - lo)
-            (n, h, dark, set_in), _ = raster(q, c.w, c.h, self.fine_n[T[on]], self.hollow[T[on]][..., None], self.dark[T[on]][..., None], self.set_in[T[on]][..., None])
+            (n, h, dark, set_in, P), _ = raster(q, c.w, c.h, self.fine_n[T[on]], self.hollow[T[on]][..., None], self.dark[T[on]][..., None], self.set_in[T[on]][..., None], self.fine_p[T[on]])
             a = g2 & np.repeat((piece == k) & self.keep, 2)
             s.turn = leaning(self.p, self.normal, (u2[a] - lo) / (hi - lo), t[a], c.w, c.h, n) * self.SOFT.get((self.shape, k), 0.9) * set_in
             s.turn = s.turn / np.sqrt(1 + (s.turn ** 2).sum(-1, keepdims=True) / 0.55 ** 2)        # no fold steeper than wool lies
             s.wear(), s.weave()
             s.rgb *= np.clip(1 + 0.10 * np.clip(h, -5, 2.0), 0.5, 1.2) * dark
             s.fold = h[..., 0]
+            self.worn(s, k, P, n, h[..., 0])
             out.append(s)
         return out
+
+    def worn(self, s, k, P, n, fold):
+        """What weeks in the field leave on wool: faded where the sun and the rain fall, dark with sweat and grease, rubbed by belt and pack, earth on what kneels and lies on it."""
+        a = getattr(self.page, 'field', 1.0)     # how much of it: less on people without uniform
+        x, y, z = P[..., 0], np.abs(P[..., 1]), P[..., 2]
+        dust, near_ = V(0.185, 0.150, 0.105), lambda q, r: np.exp(-(((P * V(1, 0, 1) + y[..., None] * V(0, 1, 0)) - q) ** 2).sum(-1) / r ** 2)
+        tone, blot = np.ones_like(z), s.noise(0.075, 61)
+        s.rgb *= 1 + a * (0.09 * s.noise(0.16, 62) + 0.05 * blot)[..., None]
+        s.rgb *= 1 + a * (0.16 * smooth(0.35, 0.95, n[..., 2]))[..., None] * V(1.0, 0.95, 0.80)                     # faded from above
+        s.rgb *= 1 + a * 0.10 * np.clip(fold / 4, -1, 1)[..., None]                                                # rubbed pale on the ridges, dark in the hollows
+        if self.shape[:4] in ('jack', 'coat', 'sack'):
+            tone -= 0.30 * near_(SHOULDER + V(0.0, -0.030, -0.120), 0.075)                                          # under the arms
+            if k in (0, 1, 6, 7):
+                tone -= 0.26 * np.exp(-((z - 1.045) / 0.026) ** 2)                                                  # the belt
+                tone -= 0.20 * smooth(1.42, 1.50, z)                                                               # the collar
+            if k == 1:                          # the pack: its rim, and polished under it
+                box_ = np.maximum(np.abs(y) - 0.135, np.abs(z - 1.285) - 0.150)
+                tone -= 0.20 * np.exp(-(box_ / 0.018) ** 2) + 0.09 * (box_ < 0)
+            if k == 0:                          # who fights on his belly
+                s.lay(a * 0.42 * smooth(1.30, 1.12, z) * smooth(0.90, 1.0, z) * np.clip(0.35 + 0.9 * blot, 0, 1), dust)
+            if k in (2, 3, 4, 5):
+                tone -= 0.24 * near_(WRIST, 0.060)
+                s.lay(a * 0.60 * near_(ELBOW + V(-0.02, 0, 0), 0.075) * np.clip(0.45 + 0.9 * blot, 0, 1), dust)
+            if self.shape in ('coat', 'coat_w', 'sackcoat'):
+                s.lay(a * 0.55 * smooth(0.62, 0.38, z + 0.10 * blot) * np.clip(0.6 + 0.7 * s.noise(0.03, 63), 0, 1), dust * 0.9)
+            else:
+                s.lay(a * 0.30 * smooth(0.86, 0.74, z + 0.04 * blot), dust)
+        elif self.shape in ('trousers', 'long'):
+            tone -= 0.12 * smooth(0.0, -0.10, x) * np.exp(-((z - 0.88) / 0.10) ** 2)                                # the seat
+            s.lay(a * 0.62 * np.exp(-((z - 0.51) / 0.070) ** 2) * smooth(-0.01, 0.05, x) * np.clip(0.5 + 0.9 * blot, 0, 1), dust)                                                     # the knees
+            s.lay(a * 0.40 * smooth(0.45, 0.10, z + 0.14 * blot), dust * 0.9)
+        elif self.shape == 'skirt_w':
+            s.lay(a * 0.35 * smooth(0.55, 0.36, z + 0.10 * blot), dust)
+        s.rgb *= (1 - a * (1 - np.clip(tone, 0.4, 1)))[..., None]
 
     def skin(self, stout=0.0, keep=None, pieces=None, flare=0.0, hem=None, turned=False):
         """The shape one sees; pieces: only these of the pattern; flare: how far the thighs of breeches stand out; hem: where the skirt ends; turned: the front corners of a coat's skirts buttoned back to the hips, as the French marched."""
@@ -530,8 +565,11 @@ class Bodies:
             uv = pick(self.uv[on])
             c = m.p[t].mean(1)
             n = np.cross(m.p[t[:, 1]] - m.p[t[:, 0]], m.p[t[:, 2]] - m.p[t[:, 0]])
-            inner = (c[:, 0] < 0.098) & (np.abs(c[:, 1]) < 0.030) & (np.abs(c[:, 2] - 1.603) < 0.018) & (c[:, 0] > 0.02)       # the hollow of the mouth
-            socket = (np.hypot(np.abs(c[:, 1]) - 0.0295, c[:, 2] - 1.668) < 0.020) & (c[:, 0] < 0.092) & (c[:, 0] > 0.05)
+            eye = m.p[np.unique(anatomy.FACES[m.faces('helper-l-eye')])]                                # a child's are lower and larger
+            (ex, ey, ez), big = eye.mean(0), float(np.ptp(eye, 0).max()) / 0.0323
+            up = 1.603 if big < 1.12 else ez - 0.066 * (1 + 0.3 * (big - 1))
+            inner = (c[:, 0] < ex) & (np.abs(c[:, 1]) < 0.030) & (np.abs(c[:, 2] - up) < 0.018) & (c[:, 0] > 0.02)       # the hollow of the mouth
+            socket = (np.hypot(np.abs(c[:, 1]) - ey, c[:, 2] - ez) < 0.020 * big) & (c[:, 0] < ex - 0.006 * big) & (c[:, 0] > ex - 0.048 * big)
             good = good & ~inner & ~socket & (c[:, 2] < covered + 0.012)
             if kind == 'ear':
                 pl = np.stack([self.place(uv, kind, skin, 0), self.place(uv, kind, skin, 1)])[(uv[:, :, 0].mean(1) > 0.08).astype(int), np.arange(len(uv))]

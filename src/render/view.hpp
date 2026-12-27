@@ -19,6 +19,7 @@ struct Camera {
     static inline double kLeast = 0.12, kHigh = 6;                  // the flattest look, radians, and how far above the ground the eye stays, metres; photographs are taken by a man on his feet: --stand
     static inline bool world = false;                               // the whole earth is there (world.globe): one may rise until it is a ball
     static inline bool whole = false;                               // a further chart is looked at alone (--chart): every corner of its square, and all of it at once
+    static constexpr double kMan = 8;                               // metres: the nearest one may come to what one looks at, a man in full height
     static constexpr double kGlobe = 150e3;                         // metres: closer to the globe a town would be a name on one flat colour
     static double highest() { return world ? 1.75e7 : whole ? 1.3e7 : 7.0e6; }
     static double ease(double a, double b, double x) { x = std::clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3 - 2 * x); }
@@ -36,10 +37,15 @@ struct Camera {
         return dist < 6.0e6 && off < 5.6e6 ? 1 : (1 - ease(std::log(6.0e6), std::log(1.1e7), std::log(dist))) * (1 - ease(5.6e6, 7.6e6, off));
     }
     static double pixel(double lines) { return 2 * std::tan(kFov / 2) / lines; }       // radians, on a picture so many lines high
+    // 0 from 120 m on, 1 beside a man: down there the eye sinks, looks flatter and at his breast instead of his boots.
+    double beside() const { return 1 - ease(std::log(12.0), std::log(120.0), std::log(std::max(dist, 1.0))); }
+    double lift() const { return kHigh < 6 ? 0 : 1.15 * beside(); }
+    // How far the eye stays above the ground under it.
+    double clear() const { return kHigh < 6 ? kHigh : std::min(kHigh, 1.0 + dist * 0.042) + dist * 0.05; }
     double pitch() const {                                          // from straight down (far) to a low slant (near)
         double k = std::clamp((std::log10(dist) - 2.6) / (5.9 - 2.6), 0.0, 1.0);
         const double up = world ? ease(std::log(6.0e6), std::log(1.1e7), std::log(dist)) * 0.0708 : 0;       // the ball straight from above
-        return std::clamp(0.50 + k * k * (3 - 2 * k) * 1.0 + up + tilt, kLeast, 1.5 + up);
+        return std::clamp(0.50 + k * k * (3 - 2 * k) * 1.0 + up + tilt - (kHigh < 6 ? 0 : 0.25 * beside()), kLeast, 1.5 + up);
     }
     double exaggeration() const { return 1 + 7 * std::pow(std::clamp((std::log10(dist) - 4.3) / 2.4, 0.0, 1.0), 1.5); }
     // The eye, from the point looked at.
@@ -204,7 +210,7 @@ inline double offCharts(double x, double y, bool asia) {
     return d;
 }
 // How low the camera may go there: on a chart down to the men, beyond it only as far as the globe still has something to show. The floor rises like a slope behind the chart's edge.
-inline double lowest(double x, double y, bool asia) { return std::clamp(offCharts(x, y, asia) * 0.6, 120.0, Camera::kGlobe); }
+inline double lowest(double x, double y, bool asia) { return std::clamp(offCharts(x, y, asia) * 0.6, Camera::kMan, Camera::kGlobe); }
 // Off the poles, where there is no north, and off the one point the chart does not have.
 inline void keepOnEarth(Camera& cam) {
     namespace m = map::ball;

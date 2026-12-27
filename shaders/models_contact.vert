@@ -34,6 +34,14 @@ void main() {
         if (apart > 0.02) along = (b - a) / apart;
         mid = 0.5 * (a + b), half_ = vec2(0.5 * apart + mix(0.07, 0.24, lies), mix(0.13, 0.22, lies)), soft = mix(0.11, 0.20, lies);
         vMuch = mix(1.15, 1.0, lies);
+        // From 60 m on the shadow map loses him: two texels, in a furrow. What holds him to the ground there is a soft shadow laid away from the sun.
+        float away = smoothstep(55.0, 110.0, length(at)) * (1.0 - lies) * frame.shade, low_ = length(frame.sun.xy);
+        if (away > 0.0 && frame.sun.z > 0.02 && low_ > 0.05) {
+            vec2 s = -frame.sun.xy / low_, to = vec2(dot(s, vec2(cos(i.yaw), sin(i.yaw))), dot(s, vec2(-sin(i.yaw), cos(i.yaw))));
+            float reach_ = min(1.5 * low_ / frame.sun.z, 3.0) * away;
+            along = normalize(mix(along * (dot(along, to) < 0.0 ? -1.0 : 1.0), to, away)), mid += to * reach_ * 0.5;
+            half_ = mix(half_, vec2(0.5 * reach_ + 0.10, 0.17), away), soft = mix(soft, 0.16, away);
+        }
     }
     vec3 up = vec3(unpackSnorm2x16(i.up), 0.0);
     up.z = sqrt(max(0.05, 1.0 - dot(up.xy, up.xy)));
