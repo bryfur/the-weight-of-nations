@@ -16,6 +16,15 @@ meet @hq:briefing
 shot headquarters
 click @hq:staff
 meet @hq:initiative
+shot headquarters-staff
+click @hq:priorities
+click @hq:focus:2
+click @hq:focus:1
+click @hq:front.east
+shot headquarters-priorities
+click @hq:front.east
+click @hq:focus:1
+click @hq:back
 click @hq:foreign
 click @hq:foreign
 click @hq:operations

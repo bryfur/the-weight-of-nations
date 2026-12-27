@@ -4,6 +4,7 @@
 #include "ui.hpp"
 #include "debrief.hpp"
 #include "field.hpp"
+#include "staff.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 
@@ -74,7 +75,7 @@ void Ui::askClose(app::Game& g) {
 // The slip of the armies that ask, with this one first; or that of the new divisions. It stays until he has answered, below whatever he does meanwhile.
 void Ui::askOpen(app::Game& g, int h) {
     if (run_.on) g.paused = true;                               // the days that ran by themselves are over: they do not run on behind it
-    g.formations.clear(), wireAside(g), airHq_ = -1;
+    g.formations.clear(), wireAside(g), airHq_ = fleet_ = -1;
     if (g.squadron >= 0) chooseSea(g, -1);                      // their slips would lie over this one
     // Each forgets only itself: the other may lie below it. The new divisions are over when they have all been given to somebody.
     const bool ran = !run_.on && newsAt_ == g.minutes();
@@ -342,7 +343,7 @@ void Ui::turnRow(Paint& p, float right, float y, int at, int many, std::function
     }
 }
 void Ui::askSheet(Paint& p, app::Game& g) {
-    if (!ask_ || askAt_ < 0 || !g.formations.empty() || modal() || openAir(g) >= 0 || openSea(g) >= 0 || !slips_.shows(kQuestion, frame_)) return;
+    if (!ask_ || askAt_ < 0 || !g.formations.empty() || modal() || openAir(g) >= 0 || openSea(g) >= 0 || openFleet(g) >= 0 || !slips_.shows(kQuestion, frame_)) return;
     const Campaign& c = *g.war;
     const Hq& q = c.hqs[size_t(askAt_)];
     if (q.ended || q.phase) return strikeSheet(p, g);                      // its attack has stopped: strike.cpp
@@ -412,7 +413,7 @@ void Ui::askSheet(Paint& p, app::Game& g) {
 
 // ---- New divisions ----------------------------------------------------------------------------------------------------------
 void Ui::poolSheet(Paint& p, app::Game& g) {
-    if (!pool_ || !g.formations.empty() || modal() || openAir(g) >= 0 || openSea(g) >= 0 || !slips_.shows(kNewDivisions, frame_)) return;
+    if (!pool_ || !g.formations.empty() || modal() || openAir(g) >= 0 || openSea(g) >= 0 || openFleet(g) >= 0 || !slips_.shows(kNewDivisions, frame_)) return;
     Campaign& c = *g.war;
     const auto all = c.pool();
     if (all.empty()) return;
@@ -717,6 +718,77 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
         head("Reports");
         rows.push_back({"Foreign wars", "Minor powers off the map joining other wars", "", quiet_.digest ? "diary only" : "full alerts", false, false,
             [this] { quiet_.digest = !quiet_.digest; }, "hq:foreign"});
+        head("Ministries");
+        if (auto* k = booksOf(g); k && k->economy.data)
+            rows.push_back({"War economy", "Direct factory effort and scarce supplies", "", "priorities", false, false, tab(5), "hq:priorities"});
+        if (labFree(g) >= 0) {
+            rows.push_back({"Research", say("%d teams free", labFree(g)), c.lab.touched() ? "your plan" : "ministries", "open research", false, false,
+                [this, &g] { ordersOpen_ = false; labOpen(g); }, "hq:research"});
+            if (c.lab.touched()) rows.push_back({"Research teams", "Return project selection to the ministries", "", "hand back", false, false,
+                [this, &g] { g.war->develop([](research::Research& r) { r.handBack(); }); lab_.chosen = -1; sound::play(sound::Cue::Slide); }, "hq:ministries"});
+        }
+        head("Air and naval command");
+        auto service = [&](const auto& list, const char* title, const std::string& id, bool air, auto release) {
+            int count = 0, held = 0;
+            for (const auto& q : list) if (q.nation == g.nation) ++count, held += q.held;
+            if (!count) return;
+            rows.push_back({title, say("%d under staff command, %d under yours", count - held, held), "", air ? "open air force" : "open navy", false, false,
+                [this, &g, air] {
+                    ordersOpen_ = false;
+                    if (g.squadron >= 0) chooseSea(g, -1);
+                    tool_ = Tool::None, fleet_ = airHq_ = -1, giving_ = false;
+                    skies_ = air, waters_ = !air, countries_ = false, seaTop_ = 0;
+                    g.formations.clear();
+                }, "hq:" + id});
+            for (int i = 0; i < int(list.size()); ++i) if (const auto& q = list[size_t(i)]; q.nation == g.nation && q.held)
+                rows.push_back({q.name, "Let the staff choose its next orders", "", "hand back", false, false,
+                    [release, i] { release(i); sound::play(sound::Cue::Pencil); }, "hq:release:" + id + ":" + std::to_string(i)});
+        };
+        service(c.airHqs, "Air commands", "air", true, [this, &g](int h) { flights_.erase(h); g.war->releaseAir(h); airAt_ = -1; });
+        if (c.sea) {
+            service(c.sea.fleets, "Fleets", "fleets", false, [this, &g](int f) { standings_.erase(f); g.war->sea.leave(f); fleetsAt_ = -1; });
+            service(c.sea.squadrons, "Squadrons", "squadrons", false, [this, &g](int k) { if (g.squadron == k) offers_.clear(); g.war->releaseSea(k); });
+        }
+        if (rows.back().head) rows.pop_back();
+    } else if (hqTab_ == 5) {
+        rows.push_back({"Staff", "Return to command responsibilities", "", "back", false, false, tab(3), "hq:back"});
+        if (auto* k = booksOf(g); k && k->economy.data) {
+            const auto& eco = k->economy;
+            head("Steel and factory space    /    Choose one priority at the expense of the others");
+            constexpr const char* names[] = {"Ammunition", "Tanks", "Aircraft", "Ships", "Railways"};
+            constexpr int uses[] = {nation::ForAmmo, nation::ForTanks, nation::ForPlanes, nation::ForShips, nation::ForRail};
+            static_assert(std::size(names) == nation::kProgrammes && std::size(uses) == nation::kProgrammes);
+            const auto plan = nation::conference(eco, eco.policy);
+            auto share = [](const nation::Conference& allocation, int use) {
+                return 100.0 * double(allocation.gets[use]) / double(std::max<int64_t>(1, allocation.steel));
+            };
+            for (int i = 0; i < nation::kProgrammes; ++i) {
+                const auto programme = nation::Programme(i);
+                const bool on = staff::focused(eco, programme);
+                auto projected = eco.policy;
+                projected.urgent = 1 << i;
+                std::string cost = say("Planned steel %.1f%%", share(plan, uses[i]));
+                if (!on) cost += say("   /   %.1f%% if prioritized", share(nation::conference(eco, projected), uses[i]));
+                rows.push_back({names[i], cost, on ? "priority" : eco.policy.urgent & (1 << i) ? "national" : "", on ? "restore plan" : "prioritize", false, false,
+                    [this, k, programme] { staff::focus(k->economy, programme); changed(); sound::play(sound::Cue::Pencil); }, "hq:focus:" + std::to_string(i)});
+            }
+            head("Supply when short    /    Give a front one third more weight when stocks run low");
+            int units[nation::kFronts] = {}, low[nation::kFronts] = {};
+            for (const auto& u : c.units) if (u.nation == g.nation && u.inField() && u.cell >= 0) {
+                const int f = k->frontOf(u.cell);
+                ++units[f];
+                low[f] += c.stores(u) < 300;
+            }
+            for (int f = 0; f < nation::kFronts; ++f) {
+                const int step = eco.leaning(staff::supplies[f]);
+                if (!step && !eco.policy.front[f]) continue;
+                const bool custom = step && step != 4;
+                rows.push_back({nation::kFrontName[f], say("%d units, %d low on supplies", units[f], low[f]), step == 4 ? "priority" : "", custom ? "custom" : step ? "restore plan" : "prioritize", false, low[f] > 0,
+                    [this, k, f] { staff::supply(k->economy, f); changed(); sound::play(sound::Cue::Pencil); }, "hq:" + std::string(staff::supplies[f])});
+            }
+            rows.push_back({"Production", "Inspect factory allocations", "", "open", false, false, [this, &g] { ordersOpen_ = false; worksOpen(g, Production); }, "hq:production"});
+            rows.push_back({"Supplies", "Inspect stocks and deliveries", "", "open", false, false, [this, &g] { ordersOpen_ = false; worksOpen(g, Supplies); }, "hq:supplies"});
+        }
     } else {
         if (!ask.empty() || !stand.empty() || !pool.empty()) head("Waiting for you");
         for (int h : ask) rows.push_back({bare(c.hqs[size_t(h)].name), c.hqs[size_t(h)].said.empty() ? "It is waiting for your orders." : plain(c.hqs[size_t(h)].said), "", "answer", false, false, answer(h), "orders:ask:" + c.hqs[size_t(h)].name});
@@ -760,7 +832,7 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
     constexpr const char* ids[] = {"hq:briefing", "hq:orders", "hq:operations", "hq:staff", "hq:fronts"};
     const float width = (e - x) / 5;
     for (int i = 0; i < 5; ++i)
-        button(p, {x + float(i) * width, y0 + 66 * s, x + float(i + 1) * width - 4 * s, y0 + 94 * s}, labels[i], 0, i == hqTab_, tab(i), kBlue, ids[i]);
+        button(p, {x + float(i) * width, y0 + 66 * s, x + float(i + 1) * width - 4 * s, y0 + 94 * s}, labels[i], 0, i == hqTab_ || (i == 3 && hqTab_ == 5), tab(i), kBlue, ids[i]);
     button(p, {x, y0 + h - 42 * s, x + 212 * s, y0 + h - 16 * s}, "Run to next decision", 0, false, [this, &g] {
         ordersOpen_ = false;
         runDays(g);

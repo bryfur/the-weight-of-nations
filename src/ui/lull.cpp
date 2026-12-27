@@ -39,11 +39,11 @@ std::vector<int> Ui::lulls(const app::Game& g) const {
 }
 
 // Whether the sheet lies there to be seen, and not under something else.
-bool Ui::lullLies(const app::Game& g) const { return lull_ && slips_.top(kLull) && tool_ != Tool::Raid && papers_ && g.formations.empty() && !modal() && openAir(g) < 0 && openSea(g) < 0; }
+bool Ui::lullLies(const app::Game& g) const { return lull_ && slips_.top(kLull) && tool_ != Tool::Raid && papers_ && g.formations.empty() && !modal() && openAir(g) < 0 && openSea(g) < 0 && openFleet(g) < 0; }
 static bool someAsk(const Campaign& c, const std::vector<int>& all) { return std::any_of(all.begin(), all.end(), [&](int h) { return c.hqs[size_t(h)].wish != Hq::Content; }); }
 void Ui::lullLay(app::Game& g, bool came) {
     if (run_.on) g.paused = true;                               // the days that ran by themselves are over
-    g.formations.clear(), wireAside(g), airHq_ = -1, tool_ = Tool::None;
+    g.formations.clear(), wireAside(g), airHq_ = fleet_ = -1, tool_ = Tool::None;
     if (g.squadron >= 0) chooseSea(g, -1);
     slips_.lay({.which = kLull, .his = false, .gone = [this] { lull_ = lullCame_ = false, lullShown_.clear(), lullTop_ = 0; }}, around(g));
     lull_ = true, lullCame_ = came;
@@ -108,7 +108,7 @@ void Ui::lullHear(app::Game& g, const Event& e) {
     // The sheet "From the line" says it, if nothing lies over it; what he has in hand he lays down for it. Else the slip under the clock.
     hush(g);
     if (!drawing_ && !slips_.his()) g.formations.clear(), tool_ = Tool::None;
-    if (!aloft_ || modal() || ask_ || pool_ || lull_ || slips_.his() || drawing_ || !papers_ || openAir(g) >= 0 || openSea(g) >= 0) tellNow(g, plain(e.text), "", e.cell >= 0 ? spot(g, e.cell) : Spot{});
+    if (!aloft_ || modal() || ask_ || pool_ || lull_ || slips_.his() || drawing_ || !papers_ || openAir(g) >= 0 || openSea(g) >= 0 || openFleet(g) >= 0) tellNow(g, plain(e.text), "", e.cell >= 0 ? spot(g, e.cell) : Spot{});
 }
 
 // ---- The sheet -------------------------------------------------------------------------------------------------------------
@@ -243,7 +243,7 @@ void Ui::raidSheet(Paint& p, app::Game& g) {
 
 // ---- What they bring home ------------------------------------------------------------------------------------------------------
 void Ui::foundSheet(Paint& p, app::Game& g) {
-    if (found_.empty() || lull_ || slips_.his() || tool_ != Tool::None || !g.formations.empty() || modal() || ask_ || pool_ || openAir(g) >= 0 || openSea(g) >= 0) return;
+    if (found_.empty() || lull_ || slips_.his() || tool_ != Tool::None || !g.formations.empty() || modal() || ask_ || pool_ || openAir(g) >= 0 || openSea(g) >= 0 || openFleet(g) >= 0) return;
     const Campaign& c = *g.war;
     const Found f = found_.back();
     const float s = p.s, l = std::max(1.0f, s), w = kWide * s, inner = w - 28 * s;
@@ -263,7 +263,7 @@ void Ui::foundSheet(Paint& p, app::Game& g) {
     y = y1 - 33 * s;
     float a = x;
     if (f.cell >= 0) button(p, {a, y, a + 62 * s, y + 24 * s}, "Show", 0, false, [&g, this, f] { const Spot at = spot(g, f.cell); g.lookAt(at.x, at.y, 260e3); }, kBlue, "found:show"), a += 66 * s;
-    if (f.hq < 0 && c.asksLeave() && c.counsel.said == f.hour) button(p, {a, y, a + 90 * s, y + 24 * s}, "Send them", 0, false, [this, &g, said = f.hour] { if (field::approve(*g.war, said)) found_.pop_back(), newsDone(g), sound::play(sound::Cue::Pencil), g.report("general staff: send them"); }, kRed, "found:send");
+    if (f.hq < 0 && c.asksLeave() && c.counsel.said == f.hour && c.counsel.cell == f.cell) button(p, {a, y, a + 90 * s, y + 24 * s}, "Send them", 0, false, [this, &g, said = f.hour] { if (field::approve(*g.war, said)) found_.pop_back(), newsDone(g), sound::play(sound::Cue::Pencil), g.report("general staff: send them"); }, kRed, "found:send");
     else if (f.warned && f.hq >= 0 && c.hqs[size_t(f.hq)].duty != Duty::Dig && calmOf(g, f.hq).quiet) button(p, {a, y, a + 122 * s, y + 24 * s}, "Man the line", 0, false, [this, &g, h = f.hq] { lullTell(g, h, Duty::Dig), found_.pop_back(), newsDone(g); }, kRed, "found:line"), a += 126 * s;
     else if (f.cell >= 0 && c.considerForay(f.cell, false)) button(p, {a, y, a + 90 * s, y + 24 * s}, "Raid there", 0, false, [this, &g, f] { raidPoint(g, spot(g, f.cell)), found_.pop_back(); }, kRed, "found:raid");
     button(p, {r - 62 * s, y, r, y + 24 * s}, "Read", 0, true, [this, &g] { found_.pop_back(), sound::play(sound::Cue::Slide), newsDone(g); }, kInk, "found:read");

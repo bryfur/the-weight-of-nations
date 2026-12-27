@@ -64,6 +64,20 @@ relevant page or locate a formation. The last five dispatches from the past day 
   staff the initiative also ends standing staff courses and assigns the reserve.
   Direct orders still apply. Minor powers off the map joining someone else's war
   go to the diary by default. Select **Foreign wars** to restore full alerts.
+  You can also return a single air command, fleet or squadron to its staff.
+  **Research teams → Hand back** returns the teams to the ministries. Work already
+  under way continues on their schedule.
+
+**Staff → War economy** lets you choose one priority for steel and factory space.
+Compare the current steel share with the estimate beside it. Prioritizing tanks
+can slow aircraft construction. Actual deliveries also depend on stocks, orders
+and factory capacity. Select another programme to switch or **Restore plan** to
+return to the national plan.
+
+Below that, check how many units are short of supplies on each front. Giving
+a front priority raises its weight by a third when several fronts compete for
+scarce supplies. You can prioritize multiple fronts, but raising every weight
+equally gives none an advantage. These choices survive a save and reload.
 
 **Run to next decision** skips routine order receipts and the daily pause on a moving
 front. It still stops for threats, urgent questions and enabled alerts, with a limit of

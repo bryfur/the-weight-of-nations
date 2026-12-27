@@ -347,7 +347,7 @@ void Ui::linkRow(Paint& p, Rect r, const std::string& text, std::function<void()
 // ---- The slip with its task -----------------------------------------------------------------------------------
 void Ui::fleetSlip(Paint& p, app::Game& g) {
     const int f = openFleet(g);
-    if (f < 0 || ask_ || pool_ || lull_ || slips_.his()) return;                // what asks him something comes first
+    if (f < 0 || slips_.his()) return;  // Army questions wait underneath the selected command.
     const auto& t = g.war->sea.fleets[size_t(f)];
     const bool changed = standings_.count(f) > 0, aims = tool_ == Tool::Sea;
     const Standing o = fleetOrder(g, f);

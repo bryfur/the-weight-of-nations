@@ -541,7 +541,7 @@ void Ui::giveWings(app::Game& g, int to) {
 // ---- The slip with its task -----------------------------------------------------------------------------------
 void Ui::flightSheet(Paint& p, app::Game& g) {
     const int h = openAir(g);
-    if (h < 0 || ask_ || pool_ || lull_ || slips_.his()) return;                // what asks him something comes first
+    if (h < 0 || slips_.his()) return;  // Army questions wait underneath the selected command.
     const Campaign& c = *g.war;
     const AirHq& q = c.airHqs[size_t(h)];
     const bool changed = flights_.count(h) > 0, aims = tool_ == Tool::Air, has = changed || q.held;

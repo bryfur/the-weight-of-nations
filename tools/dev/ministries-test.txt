@@ -1,0 +1,26 @@
+# start: --front
+wait 1
+click @menu:New_war
+wait 0.3
+click @menu:Before_the_war
+click @choose:DE
+click @choose:begin
+wait 0.7
+try @read:away
+wait 0.3
+try @tonight:away
+wait 0.4
+click @hud:orders
+click @hq:staff
+click @hq:research
+expect research
+wait 0.6
+click @lab:begin:antitank2
+expect research begun:
+click @lab:away
+click @hud:orders
+click @hq:staff
+click @hq:ministries
+no @hq:ministries
+click @hq:research
+no @lab:back

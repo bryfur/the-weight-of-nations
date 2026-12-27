@@ -2,6 +2,7 @@
 #include "map/world.hpp"
 #include "debrief.hpp"
 #include "field.hpp"
+#include "staff.hpp"
 #include <cstdlib>
 #include "operations.hpp"
 #include "quiet.hpp"
@@ -86,9 +87,31 @@ static int transfers() {
     const int said = c.counsel.said, strength = ui::field::strength(c.counsel);
     CHECK(strength > 0 && !ui::field::approve(c, said - 1));
     CHECK(c.asksLeave() && ui::field::strength(c.counsel) == strength);
+    auto* home = c.books(c.player);
+    CHECK(home && home->economy.data);
+    auto& e = home->economy;
+    const auto original = e.policy.urgent;
+    const auto east = e.policy.front[nation::East];
+    CHECK(east > 0);
+    const auto regular = nation::conference(e, e.policy);
+    ui::staff::focus(e, nation::UrgentPlanes);
+    CHECK(ui::staff::focused(e, nation::UrgentPlanes));
+    ui::staff::focus(e, nation::UrgentTanks);
+    CHECK(!ui::staff::focused(e, nation::UrgentPlanes));
+    const auto tanks = nation::conference(e, e.policy);
+    CHECK(tanks.gets[nation::ForTanks] > regular.gets[nation::ForTanks]);
+    CHECK(tanks.gets[nation::ForPlanes] < regular.gets[nation::ForPlanes]);
+    ui::staff::supply(e, nation::East);
+    CHECK(e.policy.front[nation::East] > east);
     const auto save = c.save();
     CHECK(c.load(save));
     CHECK(c.asksLeave() && ui::field::strength(c.counsel) == strength);
+    auto& loaded = c.books(c.player)->economy;
+    CHECK(ui::staff::focused(loaded, nation::UrgentTanks));
+    CHECK(loaded.policy.front[nation::East] > east);
+    ui::staff::focus(loaded, nation::UrgentTanks);
+    ui::staff::supply(loaded, nation::East);
+    CHECK(loaded.policy.urgent == original && loaded.policy.front[nation::East] == east);
     CHECK(ui::field::approve(c, said));
     CHECK(!ui::field::approve(c, said));
     CHECK(c.counsel.agreed == c.hour && !c.asksLeave());

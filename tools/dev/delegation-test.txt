@@ -1,0 +1,45 @@
+# start: --front
+# Give personal orders in each service, then hand each command back separately.
+wait 1
+click @menu:New_war
+click @list:DE
+click @choose:begin
+wait 1
+try @read:away
+wait 0.3
+try @decide:yes
+wait 0.5
+try @ask:later
+try @lesson:no
+click @hud:orders
+click @hq:staff
+click @hq:air
+wait 0.5
+click @air:Luftflotte_1
+wait 1
+click @fly:Rest
+wait 0.3
+click @button:Approve
+expect air Luftflotte 1:
+click @hud:army
+click @hud:orders
+click @hq:staff
+meet @hq:release:air:*
+click @hq:fleets
+wait 0.6
+click @fleet:The_Fleet
+wait 0.6
+look 5:56 1700000
+click @task:Battle
+wait 0.3
+click 800 330
+wait 0.4
+click @button:Approve
+expect fleet The Fleet:
+click @hud:army
+click @hud:orders
+click @hq:staff
+click @hq:release:fleets:*
+no @hq:release:fleets:*
+click @hq:release:air:*
+no @hq:release:air:*
