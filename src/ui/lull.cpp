@@ -2,6 +2,7 @@
 // points to; what patrols and raids bring home; and on the map wire where works stand, what every army is about, and the raids of this night.
 #include "sound/cue.hpp"
 #include "ui.hpp"
+#include "field.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -101,7 +102,7 @@ void Ui::lullHear(app::Game& g, const Event& e) {
     if (e.weight < 2) return;
     const Matter m = fromTheLine(e.text);
     if (heed(m) == Heed::Noted && m != Matter::ThinPlace) return;       // it stands in the diary
-    const bool warned = e.hq >= 0 && g.war->hqs[size_t(e.hq)].warned == e.hour;
+    const bool warned = m == Matter::Gathering;
     found_.push_back({e.hour, e.cell, e.hq, warned, e.hq >= 0 && e.cell >= 0 && g.war->hqs[size_t(e.hq)].shown == e.hour && g.war->hqs[size_t(e.hq)].thin == e.cell, e.text}), sound::play(warned ? sound::Cue::Telephone : sound::Cue::Telegram), g.report("found: " + e.text);
     if (heed(m) != Heed::Stops) return;
     // The sheet "From the line" says it, if nothing lies over it; what he has in hand he lays down for it. Else the slip under the clock.
@@ -262,7 +263,7 @@ void Ui::foundSheet(Paint& p, app::Game& g) {
     y = y1 - 33 * s;
     float a = x;
     if (f.cell >= 0) button(p, {a, y, a + 62 * s, y + 24 * s}, "Show", 0, false, [&g, this, f] { const Spot at = spot(g, f.cell); g.lookAt(at.x, at.y, 260e3); }, kBlue, "found:show"), a += 66 * s;
-    if (f.hq < 0 && c.asksLeave() && c.counsel.said == f.hour) button(p, {a, y, a + 90 * s, y + 24 * s}, "Send them", 0, false, [this, &g] { g.war->heed(), found_.pop_back(), newsDone(g), sound::play(sound::Cue::Pencil), g.report("general staff: send them"); }, kRed, "found:send");
+    if (f.hq < 0 && c.asksLeave() && c.counsel.said == f.hour) button(p, {a, y, a + 90 * s, y + 24 * s}, "Send them", 0, false, [this, &g, said = f.hour] { if (field::approve(*g.war, said)) found_.pop_back(), newsDone(g), sound::play(sound::Cue::Pencil), g.report("general staff: send them"); }, kRed, "found:send");
     else if (f.warned && f.hq >= 0 && c.hqs[size_t(f.hq)].duty != Duty::Dig && calmOf(g, f.hq).quiet) button(p, {a, y, a + 122 * s, y + 24 * s}, "Man the line", 0, false, [this, &g, h = f.hq] { lullTell(g, h, Duty::Dig), found_.pop_back(), newsDone(g); }, kRed, "found:line"), a += 126 * s;
     else if (f.cell >= 0 && c.considerForay(f.cell, false)) button(p, {a, y, a + 90 * s, y + 24 * s}, "Raid there", 0, false, [this, &g, f] { raidPoint(g, spot(g, f.cell)), found_.pop_back(); }, kRed, "found:raid");
     button(p, {r - 62 * s, y, r, y + 24 * s}, "Read", 0, true, [this, &g] { found_.pop_back(), sound::play(sound::Cue::Slide), newsDone(g); }, kInk, "found:read");
@@ -297,6 +298,21 @@ void Ui::drawLull(Paint& p, app::Game& g) {
     auto arrow = [&](int unit, int cell, bool dash) { if (unit >= 0 && size_t(unit) < c.units.size()) p.arrow(p.path({spot(g, c.units[size_t(unit)].cell), spot(g, cell)}), 1.8f * s, 3 * s, 11 * s, {alpha(kRed, 0.9f), kHalo, 1.4f * s, dash ? 8 * s : 0, false}); };
     for (auto& f : c.forays) if (c.units[size_t(f.unit)].nation == g.nation) arrow(f.unit, f.cell, false);
     if (raidAt_ >= 0) if (const auto v = c.considerForay(raidAt_, false)) arrow(v.unit, v.cell, true);
+    if (dist < 2.2e6) {
+        std::set<int> marked;
+        for (auto it = found_.rbegin(); it != found_.rend(); ++it) {
+            if (it->cell < 0 || (!it->warned && !it->thin) || !marked.insert(it->cell).second) continue;
+            const Pixel pt = p.at(spot(g, it->cell));
+            if (!pt.ok) continue;
+            label(p, {{pt.x, pt.y - 21 * s, true}, {pt.x, pt.y + 30 * s, true}},
+                  it->warned ? "Possible attack" : "Reported gap", it->warned ? kRed : kBlue, false);
+        }
+        if (c.asksLeave()) {
+            const Pixel pt = p.at(spot(g, c.counsel.cell));
+            if (pt.ok) label(p, {{pt.x, pt.y - 22 * s, true}, {pt.x, pt.y + 32 * s, true}},
+                             "Reserves requested", kRed, false);
+        }
+    }
     if (!found_.empty() && found_.back().cell >= 0) {
         const double r = std::max(6e3, 13 * s * p.metresPerPixel());
         p.stroke(p.ring(spot(g, found_.back().cell), r, r), 2.4f * s, 2.4f * s, {kRed, kHalo, 1.4f * s, 0, false});

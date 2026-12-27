@@ -20,6 +20,9 @@ click @hq:foreign
 click @hq:foreign
 click @hq:operations
 meet @hq:map
+click @hq:fronts
+meet @hq:fronts
+shot headquarters-fronts
 click @hq:orders
 click @hq:briefing
 meet @hq:first

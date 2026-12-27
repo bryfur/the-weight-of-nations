@@ -1,6 +1,7 @@
 #include "campaign/war.hpp"
 #include "map/world.hpp"
 #include "debrief.hpp"
+#include "field.hpp"
 #include <cstdlib>
 #include "operations.hpp"
 #include "quiet.hpp"
@@ -67,7 +68,77 @@ static int poland() {
     return 0;
 }
 
+static int transfers() {
+    using namespace campaign;
+    const std::string data = std::getenv("WW2_DATA") ? std::getenv("WW2_DATA") : ".";
+    std::string error;
+    map::World world;
+    CHECK(world.open(data + "/europe.map", data + "/europe.vec", error));
+    auto base = readGround(world, error);
+    CHECK(base);
+    Campaign c;
+    std::vector<std::string> notes;
+    CHECK(readStart(findFiles("."), world, base, c, error, notes, "1939-09-01", "France"));
+    c.setCalm(true);
+    c.setWaits(true);
+    for (int h = 0; h < 60 * 24 && !c.asksLeave(); ++h) c.step();
+    CHECK(c.asksLeave());
+    const int said = c.counsel.said, strength = ui::field::strength(c.counsel);
+    CHECK(strength > 0 && !ui::field::approve(c, said - 1));
+    CHECK(c.asksLeave() && ui::field::strength(c.counsel) == strength);
+    const auto save = c.save();
+    CHECK(c.load(save));
+    CHECK(c.asksLeave() && ui::field::strength(c.counsel) == strength);
+    CHECK(ui::field::approve(c, said));
+    CHECK(!ui::field::approve(c, said));
+    CHECK(c.counsel.agreed == c.hour && !c.asksLeave());
+    std::printf("France authorized %d units after reload, once.\n", strength);
+    return 0;
+}
+
+static int reports() {
+    using namespace campaign;
+    Campaign c;
+    c.hour = 200;
+    c.nations.resize(3);
+    c.nations[1].foes.add(2);
+    c.owner = {1, 2, 2};
+    c.hqs.resize(2);
+    c.hqs[0].nation = 1;
+    c.hqs[1].nation = 2;
+    auto line = [&](int hour, int hq, int cell, const std::string& text) {
+        Event e;
+        e.hour = hour, e.what = Event::Line, e.nation = 1, e.hq = hq, e.cell = cell;
+        e.secret = true, e.weight = 2, e.text = text;
+        c.events.push_back(e);
+    };
+    line(56, -1, 2, "An attack may come");
+    line(180, 0, 0, "An attack may come");
+    line(181, 0, 0, "The enemy patrols. An attack may come");
+    line(182, 1, 1, "An attack may come");
+    line(183, -1, 1, "They expect to attack");
+    c.events.back().nation = 2;
+    line(184, 0, 1, "Army: a weak spot in the enemy line");
+    line(185, 0, 0, "Army: a weak spot in the enemy line");
+    line(186, 0, 1, "Town lost");
+    c.events.back().what = Event::TownFalls, c.events.back().nation = 2, c.events.back().other = 1, c.events.back().secret = false;
+    line(187, 0, 1, "Town recovered");
+    c.events.back().what = Event::TownFalls, c.events.back().other = 2;
+    const ui::field::Dispatch d(c, 1);
+    CHECK(d.warnings == 1 && d.watch.size() == 2);
+    CHECK(d.watch[0].reports == 2 && d.watch[0].latest->hour == 181);
+    CHECK(d.watch[1].kind == ui::Matter::ThinPlace && d.watch[1].latest->cell == 1);
+    CHECK(d.gained == 1 && d.lost == 0 && d.headlines.size() == 1);
+    c.owner[1] = 1;
+    CHECK(ui::field::Dispatch(c, 1).watch.size() == 1);
+    c.hour += 7 * 24;
+    CHECK(ui::field::Dispatch(c, 1).watch.empty() && ui::field::Dispatch(c, 1).headlines.empty());
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--france") return transfers();
+    CHECK(reports() == 0);
     if (argc == 2 && std::string(argv[1]) == "--poland") return poland();
     using namespace campaign;
     using Member = ui::Operations::Member;

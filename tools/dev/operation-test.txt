@@ -37,4 +37,7 @@ shot operation-map
 click @hud:orders
 click @hq:operations
 meet @hq:group:1
+click @hq:fronts
+shot operation-fronts
+click @hq:operations
 shot operation-field

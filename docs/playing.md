@@ -86,3 +86,20 @@ without taking its objective.
 An after-action report records elapsed time since signing, losses, objectives secured and
 the last reported setback for each army. Select a finished assignment to revisit its target.
 An older save can lack forecasts and finishing times for past attacks.
+
+### Reports from the front
+
+Open **Army → HQ → Fronts** to answer field commanders or review a General Staff
+proposal. The list shows which formations would move by rail and their destinations.
+Select **Send by rail** to approve the whole proposal once. Units that become
+unavailable before departure stay behind.
+
+The patrol watch keeps six days of reports, including reports you already read.
+Repeated warnings from the same command share a row. A warning is an estimate,
+and a reported buildup can be a false alarm. Select a report to see the location
+and the full message. On a quiet front you can order the army to dig in or patrol.
+A reported gap can open a raid plan for review.
+
+Allied coordination shows available requests for an offensive, outstanding
+requests and recent replies. The weekly summary counts each town once according
+to its latest reported change of hands. Select a headline to read it.

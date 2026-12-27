@@ -3,6 +3,7 @@
 #include "sound/cue.hpp"
 #include "ui.hpp"
 #include "debrief.hpp"
+#include "field.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 
@@ -508,6 +509,10 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
     auto goTo = [this, &g](int h) { return [this, &g, h] { ordersOpen_ = false, g.formations = {kStaff + h}; if (const Base b = base(g, h); b.divisions) g.lookAt(b.at.x, b.at.y, 600e3); sound::play(sound::Cue::Paper); }; };
     const auto ask = askers(g), stand = forgotten(g), pool = c.pool();
     auto tab = [this](int page) { return [this, page] { hqTab_ = page, ordersTop_ = 0, sound::play(sound::Cue::Paper); }; };
+    auto answer = [this, &g](int h) { return [this, &g, h] {
+        ordersOpen_ = false;
+        askOpen(g, h), askLater_.clear(), askLook(g), sound::play(sound::Cue::Paper);
+    }; };
     using Member = Operations::Member;
     if (hqTab_ == 0) {
         head("Decisions");
@@ -519,9 +524,15 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
             rows.push_back({q->from, q->title, left < 48 ? say("%d h", left) : days(left / 24), "answer", false, left <= 24,
                 [this, id = q->id] { ordersOpen_ = false, open_ = id, choice_ = -1, readTop_ = 0; }, "hq:paper:" + q->id});
         }
+        const field::Dispatch dispatch(c, g.nation);
+        if (c.asksLeave()) rows.push_back({"General Staff", say("%d units available for ", field::strength(c.counsel)) + c.place(c.counsel.cell), "",
+            "review transfer", false, c.counsel.relief, tab(4), "hq:proposal"});
+        if (dispatch.warnings) rows.push_back({"Front intelligence", say("%d warning%s of a possible attack", dispatch.warnings, dispatch.warnings == 1 ? "" : "s"), "", "review warnings", false, true, tab(4), "hq:warnings"});
+        for (int h : ask) if (const Hq& q = c.hqs[size_t(h)]; *field::request(q) && heed(matterOf(q)) == Heed::Stops)
+            rows.push_back({bare(q.name), field::request(q), "", "answer", false, true, answer(h), "hq:urgent:" + std::to_string(h)});
         if (!ask.empty() || !stand.empty() || !pool.empty())
             rows.push_back({"Field orders", say("%zu requests, %zu unassigned, %zu independent", ask.size(), pool.size(), stand.size()), "", "review orders", false, !ask.empty(), tab(1), "hq:waiting"});
-        if (due.empty() && ask.empty() && stand.empty() && pool.empty()) rows.push_back({"Desk clear", "No papers or field orders waiting.", "", ""});
+        if (rows.size() == 1 && pencils_.empty()) rows.push_back({"Desk clear", "No papers or field orders waiting.", "", ""});
         if (!pencils_.empty()) rows.push_back({"Unsigned orders", say("%zu plans still in pencil", pencils_.size()), "", "review orders", false, true, tab(1), "hq:drafts"});
         head("Objectives and operations");
         for (auto& step : steps_) if (!step.over && (step.to != "papers" || !due.empty())) {
@@ -608,6 +619,93 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
                 }
             }
         }
+    } else if (hqTab_ == 4) {
+        const field::Dispatch dispatch(c, g.nation);
+        auto locate = [this, &g](int cell, std::string text) {
+            return [this, &g, cell, text] {
+                ordersOpen_ = false;
+                const bool placed = size_t(cell) < g.war->owner.size();
+                const Spot at = placed ? spot(g, cell) : Spot{};
+                if (placed) g.lookAt(at.x, at.y, 350e3);
+                if (!text.empty()) call(g, text, "", at);
+            };
+        };
+        auto age = [&](int hour) { return hour == c.hour ? std::string("now") : debrief::duration(c.hour - hour); };
+        head("Field command    /    Requests for orders");
+        if (c.asksLeave() || c.sends()) {
+            const auto& plan = c.counsel;
+            const int strength = field::strength(plan);
+            const std::string why = plan.relief ? "Breakthrough" : "Thin front";
+            rows.push_back({why, c.place(plan.cell), "", c.sends() ? "sending reserves" : "locate", false, plan.relief,
+                            locate(plan.cell, ""), "hq:relief"});
+            for (auto& move : plan.moves) {
+                const auto& u = c.units[size_t(move.units.front())];
+                const auto name = move.hq >= 0 ? c.hqs[size_t(move.hq)].name : u.name;
+                rows.push_back({bare(name), "By rail to " + c.place(move.to), "", say("%zu units", move.units.size()),
+                                false, false, locate(move.to, name + " to " + c.place(move.to)), "hq:move:" + std::to_string(move.units.front())});
+            }
+            if (c.asksLeave()) rows.push_back({"General Staff", say("Authorize all %d units listed above", strength),
+                debrief::duration(plan.said + Campaign::kSpeaks - c.hour), "send by rail", false, true, [this, &g, said = plan.said] {
+                    if (!field::approve(*g.war, said)) return;
+                    std::erase_if(found_, [said](const Found& f) { return f.hq < 0 && f.hour == said && f.text.starts_with("The General Staff"); });
+                    news_.push_back({g.war->hour, "You approved the General Staff's reinforcement plan.", 0, 1, true, spot(g, g.war->counsel.cell)});
+                    sound::play(sound::Cue::Stamp);
+                    g.report("general staff: send them");
+                }, "hq:send"});
+        }
+        for (int h : ask) {
+            const Hq& q = c.hqs[size_t(h)];
+            const std::string reason = field::request(q);
+            rows.push_back({bare(q.name), q.said.empty() ? "Waiting for orders" : plain(q.said), "",
+                            reason.empty() ? "answer" : reason, false, heed(matterOf(q)) == Heed::Stops, answer(h), "hq:answer:" + std::to_string(h)});
+        }
+        if (rows.size() == 1) rows.push_back({"Command", "No requests awaiting orders.", "", ""});
+
+        head("Patrol reports    /    Last six days    /    Select a report to locate it");
+        const auto quiet = lulls(g);
+        if (dispatch.watch.empty() && quiet.empty()) rows.push_back({"No fresh reports", "Patrols report when a front settles down.", "", ""});
+        if (!quiet.empty()) rows.push_back({"Quiet fronts", "Assign patrols on quiet fronts to gather intelligence.", "", "quiet fronts", false, false,
+            [this, &g] { ordersOpen_ = false; lullOpen(g); }, "hq:patrols"});
+        std::set<int> offered;
+        for (const auto& w : dispatch.watch) {
+            const auto& event = *w.latest;
+            const int h = event.hq;
+            const std::string id = std::to_string(event.cell) + ":" + std::to_string(event.hour);
+            rows.push_back({w.title(), c.place(event.cell), age(event.hour), w.reports > 1 ? say("%d reports", w.reports) : "read report",
+                            false, w.warning(), locate(event.cell, event.text), "hq:report:" + id});
+            if (w.warning() && std::find(quiet.begin(), quiet.end(), h) != quiet.end() && offered.insert(h).second) {
+                const Hq& q = c.hqs[size_t(h)];
+                if (q.duty != Duty::Dig) rows.push_back({bare(q.name), "Dig in while the front is quiet. Training stops.", "", "man the line", false, false,
+                    [this, &g, h] { lullTell(g, h, Duty::Dig); }, "hq:dig:" + std::to_string(h)});
+                if (q.duty != Duty::Patrol && calmOf(g, h).faced) rows.push_back({bare(q.name), "Scout the buildup. Patrols risk casualties.", "", "send patrols", false, false,
+                    [this, &g, h] { lullTell(g, h, Duty::Patrol); }, "hq:scout:" + std::to_string(h)});
+            } else if (w.kind == Matter::ThinPlace && c.considerForay(event.cell, false)) {
+                rows.push_back({"Reconnaissance", "Inspect the cost of a raid at " + c.place(event.cell), "", "plan raid", false, false,
+                    [this, &g, cell = event.cell] { ordersOpen_ = false; raidPoint(g, spot(g, cell)); }, "hq:raid:" + id});
+            }
+        }
+
+        const size_t before = rows.size();
+        for (auto& a : c.appeals) if (a.due >= 0 || (a.heard >= 0 && c.hour - a.heard < 7 * 24)) {
+            rows.push_back({c.nations[a.ally].name, a.due >= 0 ? "Attack requested by " + dateOf(a.by / 24) : a.said, "",
+                            a.due >= 0 ? "awaiting reply" : "read reply", false, false, locate(-1, a.said), "hq:reply:" + std::to_string(a.ally)});
+        }
+        coulds(g);
+        for (auto& x : could_) if (x.id.starts_with("attack:")) {
+            rows.push_back({"Joint offensive", x.title, "", "review request", false, false, [this, id = x.id] {
+                ordersOpen_ = false, couldOpen_ = true, couldDay_ = -1, couldAt_ = couldTop_ = couldRead_ = 0, couldSaid_.clear(), couldWant_ = id;
+            }, "hq:" + x.id});
+        }
+        if (rows.size() > before) rows.insert(rows.begin() + long(before), Row{"Allied coordination", "", "", "", true});
+
+        head("The war this week    /    Latest changes by town");
+        rows.push_back({"Towns", say("%d taken, %d lost", dispatch.gained, dispatch.lost), "", ""});
+        for (const auto* event : dispatch.headlines) {
+            const char* title = event->what == Event::TownFalls ? (event->nation == g.nation ? "Captured" : "Lost") :
+                                event->what == Event::Word ? "Allied dispatch" : "World news";
+            rows.push_back({title, event->text, age(event->hour), event->cell >= 0 ? "locate" : "read", false,
+                            event->what == Event::TownFalls && event->other == g.nation, locate(event->cell, event->text), "hq:dispatch:" + std::to_string(rows.size())});
+        }
     } else if (hqTab_ == 3) {
         head("Command responsibilities    /    Select a row to change it");
         rows.push_back({"Army initiative", c.waits ? "Staff will replace courses and assign reserves" : "Have unassigned armies wait for you", "", c.waits ? "you decide" : "staff decide", false, false,
@@ -621,7 +719,7 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
             [this] { quiet_.digest = !quiet_.digest; }, "hq:foreign"});
     } else {
         if (!ask.empty() || !stand.empty() || !pool.empty()) head("Waiting for you");
-        for (int h : ask) rows.push_back({bare(c.hqs[size_t(h)].name), c.hqs[size_t(h)].said.empty() ? "It is waiting for your orders." : plain(c.hqs[size_t(h)].said), "", "answer", false, false, [this, &g, h] { ordersOpen_ = false, askOpen(g, h), askLater_.clear(), askLook(g), sound::play(sound::Cue::Paper); }, "orders:ask:" + c.hqs[size_t(h)].name});
+        for (int h : ask) rows.push_back({bare(c.hqs[size_t(h)].name), c.hqs[size_t(h)].said.empty() ? "It is waiting for your orders." : plain(c.hqs[size_t(h)].said), "", "answer", false, false, answer(h), "orders:ask:" + c.hqs[size_t(h)].name});
         if (!pool.empty()) rows.push_back({say("%zu new ", pool.size()) + c.formation(g.nation) + "s", "They are ready and have no army yet.", "", "assign them", false, false, [this, &g] { ordersOpen_ = false, askOpen(g, -1), sound::play(sound::Cue::Paper); }, "orders:pool"});
         for (int i : stand) rows.push_back({bare(c.units[size_t(i)].name), doing(g, c.units[size_t(i)]), "", "under your command", false, false, [this, &g, i] { ordersOpen_ = false, g.formations = {i}; const Spot s = spot(g, g.war->units[size_t(i)].cell); g.lookAt(s.x, s.y, 300e3), sound::play(sound::Cue::Paper); }, "orders:division:" + c.units[size_t(i)].name});
         if (toStaffs_) head("From now on"), rows.push_back({"New divisions", "The General Staff assigns them.", "", "ask me again", false, false, [this] { toStaffs_ = false, sound::play(sound::Cue::Pencil); }, "orders:tostaffs"});
@@ -658,10 +756,10 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
     hots_.push_back({{x0, y0, x0 + w, y0 + h}, {}, [this](int d) { ordersTop_ -= d; }, "orders"});
     p.title(x, y0 + 44 * s, "Headquarters", 32), p.sign(e, y0 + 44 * s, dateOf(c.hour / 24), 13, kFaint, Right);
     p.t.box(x, y0 + 58 * s, e, y0 + 58 * s + l, alpha(kInk, 0.7f));
-    constexpr const char* labels[] = {"Briefing", "Orders", "Operations", "Staff"};
-    constexpr const char* ids[] = {"hq:briefing", "hq:orders", "hq:operations", "hq:staff"};
-    const float width = (e - x) / 4;
-    for (int i = 0; i < 4; ++i)
+    constexpr const char* labels[] = {"Briefing", "Orders", "Operations", "Staff", "Fronts"};
+    constexpr const char* ids[] = {"hq:briefing", "hq:orders", "hq:operations", "hq:staff", "hq:fronts"};
+    const float width = (e - x) / 5;
+    for (int i = 0; i < 5; ++i)
         button(p, {x + float(i) * width, y0 + 66 * s, x + float(i + 1) * width - 4 * s, y0 + 94 * s}, labels[i], 0, i == hqTab_, tab(i), kBlue, ids[i]);
     button(p, {x, y0 + h - 42 * s, x + 212 * s, y0 + h - 16 * s}, "Run to next decision", 0, false, [this, &g] {
         ordersOpen_ = false;
