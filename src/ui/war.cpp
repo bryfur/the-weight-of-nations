@@ -739,11 +739,21 @@ void Ui::warOverlay(Paint& p, app::Game& g) {
             const auto [cell, train] = key;
             const Pixel a = p.at(spot(g, cell));
             if (!a.ok) continue;
-            const float x = a.x + (train ? -19 : 19) * p.s, y = a.y - 19 * p.s;
+            // Leave the town label and nearby unit counters available for selection.
+            const float x = a.x + (train ? -16 : 16) * p.s;
+            float y = a.y - 36 * p.s;
+            for (float dy : {-36.f, 28.f, -62.f, 54.f}) {
+                const float cy = a.y + dy * p.s, pad = 13 * p.s;
+                if (cy < 100 * p.s || cy > p.v.h - pad) continue;
+                if (std::none_of(g.counters.begin(), g.counters.end(), [&](const auto& r) {
+                    return x + pad >= r.x0 && x - pad <= r.x1 && cy + pad >= r.y0 && cy - pad <= r.y1;
+                })) { y = cy; break; }
+            }
             const Rect hit{x - 12 * p.s, y - 12 * p.s, x + 12 * p.s, y + 12 * p.s};
             const bool held = g.war->friends(g.nation, g.war->owner[size_t(cell)]);
             const bool active = over(hit);
             const auto ink = held ? kBlue : kRed;
+            p.t.line(a.x, a.y, x, y, p.s, alpha(ink, 0.55f));
             p.t.disc(x, y, 11 * p.s, active ? ink : kPaper, ink);
             glyph(p, x, y, train ? Sign::Recruit : Sign::Works, active ? kPaper : ink, active ? ink : kPaper);
             const auto current = std::find_if(jobs.begin(), jobs.end(), [](const Work* w) { return w->done < 0; });
