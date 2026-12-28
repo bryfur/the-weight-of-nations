@@ -497,6 +497,12 @@ public:
                     at_[0] = x_, at_[1] = y_, arrive(a[0], x_, y_, opt(2), opt(3), opt(4), opt(5));
                 }
             } else if (what == "film") film(a.at(0), std::atoi(a.at(1).c_str()), std::atoi(a.at(2).c_str()), a.size() > 3 ? std::atof(a[3].c_str()) : 0, a.size() > 4 ? std::atof(a[4].c_str()) : 0);      // so many pictures, one every so many sixtieths of a second
+            else if (what == "blur") {
+                SDL_Event lost{};
+                lost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+                buttons_ = 0, held_ = SDL_KMOD_NONE;
+                send(lost);
+            }
             else if (what == "mousemove") { if (place(x, y)) move(x, y); }
             else if (what == "click" || what == "double" || what == "try") {               // try: a click, if the interface shows it
                 if (what == "try" && std::none_of(g.targets.begin(), g.targets.end(), [&](auto& t) { return called(t.name, a.at(0).substr(1)); })) continue;

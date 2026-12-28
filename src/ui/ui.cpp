@@ -811,6 +811,22 @@ void Ui::update(app::View& v, app::Game& g) {
 bool Ui::event(const SDL_Event& e, app::View& v, app::Game& g) {
     view_ = &v;
     if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_KEY_DOWN) inputAt_ = time_;
+    // The browser can lose a release outside the canvas or when switching tabs.
+    // Cancel the gesture without treating the next click as its destination.
+    const bool blur = e.type == SDL_EVENT_WINDOW_FOCUS_LOST;
+    if (blur || (e.type == SDL_EVENT_MOUSE_MOTION && !e.motion.state && (busy() || seaDraws_))) {
+        if (drawing_ || seaDraws_) tool_ = Tool::None;
+        boxing_ = drawing_ = rightDown_ = seaDraws_ = moved_ = mine_ = onPaper_ = false;
+        grip_ = NoGrip;
+        seaStroke_.clear();
+        stroke_ = {}, live_ = {};
+        if (blur) {
+            inside_ = aimKey_ = false;
+            tapped_ = 0;
+            mod_ = SDL_KMOD_NONE;
+            return false;
+        }
+    }
     if (stayHand(g, e)) return true;
     SDL_Window* w = SDL_GetWindowFromEvent(&e);
     float k = w ? SDL_GetWindowPixelDensity(w) : 1;

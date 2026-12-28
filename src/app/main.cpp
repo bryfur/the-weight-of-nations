@@ -61,7 +61,7 @@ public:
     int run(const Options& o);
 private:
     void targets();
-    void render(float dt, bool text);
+    void render(float dt, bool text, bool begun = false);
     void hud(float w, float h);
     void corner(const app::View& v, float dt);          // what the picture still waits for, or will never have
     double waited_ = 0;                                 // seconds the land has been on its way
@@ -152,10 +152,10 @@ static double worked() {
     return seconds(Clock::now() - Clock::time_point()) * 1000;
 #endif
 }
-void App::render(float dt, bool text) {
+void App::render(float dt, bool text, bool begun) {
     auto t0 = Clock::now();
     double wait = 0;
-    if (!gpu_.begin()) { SDL_Delay(10); return; }
+    if (!begun && !gpu_.begin()) { SDL_Delay(10); return; }
     wait = seconds(Clock::now() - t0);
     targets();
     const float w = float(gpu_.target.width), h = float(gpu_.target.height);
@@ -428,7 +428,16 @@ void App::go(double dt) {
 }
 
 void App::events(bool& quit) {
-    for (SDL_Event e; SDL_PollEvent(&e);) event(e, quit);
+    // Hover only needs the final position. Preserve drag samples, button and key ordering.
+    SDL_Event hover{};
+    auto flush = [&] {
+        if (hover.type) event(hover, quit), hover.type = 0;
+    };
+    for (SDL_Event e; SDL_PollEvent(&e);) {
+        if (e.type == SDL_EVENT_MOUSE_MOTION && !e.motion.state) hover = e;
+        else { flush(); event(e, quit); }
+    }
+    flush();
 }
 void App::event(const SDL_Event& given, bool& quit, bool usual) {
     SDL_Event e = given;
@@ -767,14 +776,39 @@ int App::run(const Options& o) {
 }
 
 bool App::step() {                                      // of the real game, with its window; true when it is over
+    bool begun = false;
+#ifdef __EMSCRIPTEN__
+    // Keep simulation, input dispatch and UI layout together when the GPU is behind.
+    static int skipped = 0;
+    if (!gpu_.begin()) {
+        SDL_PumpEvents();
+        if (++skipped == 30) printf("Waiting for WebGPU or the window for 30 animation frames\n");
+        return false;
+    }
+    begun = true;
+#endif
     const auto t = Clock::now();
     const double dt = last_ == Clock::time_point{} ? 0 : std::min(0.1, seconds(t - last_));
     bool quit = false;
     wholeMs_ = seconds(t - last_) * 1000, last_ = t, time_ += dt, frameMs_ += (dt * 1000 - frameMs_) * 0.05;
     events(quit);
     quit |= game_.quit;
+#ifdef __EMSCRIPTEN__
+    const auto afterInput = Clock::now();
+#endif
     go(dt);
-    render(float(dt), true);
+#ifdef __EMSCRIPTEN__
+    const auto afterGame = Clock::now();
+#endif
+    render(float(dt), true, begun);
+#ifdef __EMSCRIPTEN__
+    const auto done = Clock::now();
+    if (seconds(done - t) > 0.25 || skipped >= 10)
+        printf("Slow frame (%s, %s): input %.0f ms, simulation %.0f ms, render %.0f ms, GPU %.0f ms, %d skipped\n",
+               game_.now() ? "battle" : "map", game_.paused ? "paused" : "running",
+               seconds(afterInput - t) * 1000, seconds(afterGame - afterInput) * 1000, seconds(done - afterGame) * 1000, double(gpu_.gpuMs), skipped);
+    skipped = 0;
+#endif
     if (!shown_ && gpu_.frame > 3 && (terrain_.settled() || time_ > 15)) {
         shown_ = true;
 #ifdef __EMSCRIPTEN__

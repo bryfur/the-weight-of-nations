@@ -4,6 +4,12 @@ click @row:II./Panzer_36
 click @company:5./Pz_36
 look 5./Pz_36 3000
 wait 0.5
+# Lose focus during a right drag with Shift held. The next order must be immediate.
+keydown shift
+stroke 700 340 740 340 3 held
+blur
+mousemove 720 355
+wait 0.1
 click @field:advance
 mousemove 740 340
 wait 0.2
