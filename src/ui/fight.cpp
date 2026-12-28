@@ -40,7 +40,9 @@ int Ui::staffHere(const app::Game& g) const {
 // The battle as it takes an order of his; what the strip says of it is asked anew in the next picture.
 Battle* Ui::tell(app::Game& g) {
     watching_.tick = -1;
-    return g.orders();
+    Battle* b = g.orders();
+    if (!b) refusal_ = "Battle updating. Try again in a moment.", refusedAt_ = -1;
+    return b;
 }
 void Ui::fightReset(const app::Game& g) {
     const int begun = watching_.table == table(g) ? -1 : watching_.begun;
@@ -232,7 +234,9 @@ bool Ui::gunsOn(app::Game& g, int32_t x, int32_t y) {
     if (r.guns.empty()) { call(g, r.late ? "No battery can fire there in time: " + batteries(r.late) + " in reach " + (r.late == 1 ? "is" : "are") + " changing position or pinned down." : "No battery that has shells can reach " + words_.goal(g, x, y) + ".", "", at), g.report("guns: none"); return false; }
     const int from = (g.now()->tick + app::Game::kGunDelay + 4) / 5 * 5, to = from + 20;
     auto l = guns(g);
-    l.push_back({g.player, from, to, x, y, false, -1, true}), g.guns(std::move(l)), watching_.tick = -1;
+    l.push_back({g.player, from, to, x, y, false, -1, true});
+    if (!g.guns(std::move(l))) return false;
+    watching_.tick = -1;
     std::string who;                                            // whose attack goes in meanwhile, and has no guns
     for (const Moment& m : watching_.all) if (m.kind == Moment::Next && m.at < to && m.at + 30 > from && std::hypot(double(m.x - x), double(m.y - y)) > 900 && who.empty()) who = m.text.substr(0, m.text.find(" attacks")) + " attacks at " + clock(m.at) + " without their support.";
     const std::string rest = (r.late ? capital(some(r.late, "more is", "more are")) + " changing position or pinned down. " : "") + (r.others ? "They divide their fire between this target and " + some(r.others, "other", "others") + " you have named. " : "");
@@ -253,7 +257,9 @@ bool Ui::smokeOn(app::Game& g, int32_t x, int32_t y) {
     if (!with) { call(g, r.guns.empty() ? "No battery that has shells can reach " + words_.goal(g, x, y) + " in time." : "Those that reach it have no smoke shells.", "", at), g.report("smoke: none"); return false; }
     const int from = (g.now()->tick + app::Game::kGunDelay + 4) / 5 * 5, to = from + 30;
     auto l = guns(g);
-    l.push_back({g.player, from, to, x, y, true, -1, true}), g.guns(std::move(l)), watching_.tick = -1;
+    l.push_back({g.player, from, to, x, y, true, -1, true});
+    if (!g.guns(std::move(l))) return false;
+    watching_.tick = -1;
     call(g, capital(batteries(with)) + (with == 1 ? " lays" : " lay") + " smoke " + words_.at(at.x, at.y) + ", " + clock(from) + " to " + clock(to) + ".", "Whoever attacks behind it should be close by then.", at);
     note(g.now()->tick, "You: smoke " + words_.at(at.x, at.y) + ", " + clock(from) + " to " + clock(to), 0, at), g.report("smoke on: " + wire_);
     return true;
@@ -263,6 +269,7 @@ bool Ui::diveOn(app::Game& g, int32_t x, int32_t y) {
     const Spot at{g.scene.x + x, g.scene.y + y};
     if (const int near = g.now()->tooNear(g.player, x, y); near >= 0) { call(g, Words::bare(g, g.now()->companies[size_t(near)]) + " is too close: nothing is dropped within 300 m of our own men.", "", at), g.report("raid: too near"); return false; }
     Battle* b = tell(g);
+    if (!b) return false;
     for (Strike& s : b->strikes) if (s.side == g.player && !s.picked && s.tick - Strike::kPicks > b->tick) {
         s.x = x, s.y = y;
         call(g, "The dive bombers go to " + words_.goal(g, x, y) + ", " + clock(s.tick) + ".", "", at), note(b->tick, "You: dive bombers " + words_.at(at.x, at.y) + " at " + clock(s.tick), 0, at), g.report("raid sent: " + wire_);

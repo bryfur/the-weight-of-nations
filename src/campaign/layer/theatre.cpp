@@ -133,7 +133,14 @@ void Theatre::init(View& v, Game& g) {
     ++g.wars, enter(g, std::move(next_));
     eve_ = g.now() != nullptr;                                  // main.cpp has laid Mokra on the table, or was told not to
     g.runner = [this, &g](int to) { return run(g, to); };
-    g.settle = [this, &g] { still(g), lay(g); };
+    // Only publish rebuilt fields in the update loop. A click belongs to
+    // the battle and coordinate system that were on screen when it began.
+    g.fieldReady = [this, &g] {
+        if (eve_ || !fights_) return true;
+        if (fights_->busy() || (g.focus >= 0 && g.focus != g.tableKey())) return false;
+        const auto* f = fights_->find(g.tableKey() - Stand::kBattle);
+        return f && f->battle.get() == g.now();
+    };
 }
 
 void Theatre::shutdown(Gpu& gpu) {

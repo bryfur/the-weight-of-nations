@@ -66,29 +66,27 @@ bool View::pick(float sx, float sy, double& x, double& y) const {
 double Game::minutes() const { return (seconds_ - span_ * (1 - fraction_)) / 60; }
 
 bool Game::adopt(int hq, size_t option) {
-    if (settle) settle();
-    if (!now_ || hq < 0 || size_t(hq) >= now_->headquarters.size() || option >= now_->headquarters[size_t(hq)].options.size() || now_->headquarters[size_t(hq)].side != player) return false;
+    if (!orders() || hq < 0 || size_t(hq) >= now_->headquarters.size() || option >= now_->headquarters[size_t(hq)].options.size() || now_->headquarters[size_t(hq)].side != player) return false;
     report("adopt " + now_->headquarters[size_t(hq)].options[option].name);
     now_->adopt(hq, now_->headquarters[size_t(hq)].options[option]);
     return true;
 }
 std::vector<int> Game::throwIn(int hq, int32_t x, int32_t y, const std::vector<int>& only) {
-    if (settle) settle();
-    if (!now_ || hq < 0 || size_t(hq) >= now_->headquarters.size() || now_->headquarters[size_t(hq)].side != player) return {};
+    if (!orders() || hq < 0 || size_t(hq) >= now_->headquarters.size() || now_->headquarters[size_t(hq)].side != player) return {};
     auto go = now_->throwIn(hq, x, y, only);
     report((go.empty() ? "nobody can go: " : "all in: ") + now_->headquarters[size_t(hq)].name);
     return go;
 }
 sim::Battle* Game::orders() {
-    if (settle) settle();
+    if (!now_ || (fieldReady && !fieldReady())) return nullptr;
     return now_.get();
 }
-void Game::guns(std::vector<sim::FireTask> fires) {
-    if (settle) settle();
-    if (!now_) return;
+bool Game::guns(std::vector<sim::FireTask> fires) {
+    if (!orders()) return false;
     std::erase_if(now_->fires, [&](const sim::FireTask& f) { return f.side == player; });
     for (auto& f : fires) f.side = player, now_->fires.push_back(f);
     report("guns: " + std::to_string(fires.size()) + " fires");
+    return true;
 }
 void Game::report(const std::string& line) {
     if (!trace) return;
@@ -132,8 +130,7 @@ void Game::leave() {
     present();
 }
 bool Game::demolish(size_t bridge, Demolition what, int company) {
-    if (settle) settle();
-    if (!now_ || bridge >= now_->bridges.size()) return false;
+    if (!orders() || bridge >= now_->bridges.size()) return false;
     switch (what) {
     case Demolition::Charge: return company >= 0 && now_->bridgesAs(player)[bridge].state == sim::Bridge::Whole && now_->charge(bridge, player, company) >= 0;
     case Demolition::Fire: return now_->fire(bridge, player);
@@ -141,8 +138,7 @@ bool Game::demolish(size_t bridge, Demolition what, int company) {
     }
 }
 bool Game::order(int company, sim::Order o, double mapX, double mapY) {
-    if (settle) settle();
-    if (!now_ || company < 0 || size_t(company) >= now_->companies.size()) return false;
+    if (!orders() || company < 0 || size_t(company) >= now_->companies.size()) return false;
     const auto& c = now_->companies[size_t(company)];
     if (c.side != player || (c.state != sim::State::Ready && c.state != sim::State::Stalled)) return false;
     auto x = int32_t(mapX - scene.x), y = int32_t(mapY - scene.y);
@@ -157,8 +153,7 @@ bool Game::order(int company, sim::Order o, double mapX, double mapY) {
     return true;
 }
 void Game::release(const std::vector<int>& companies) {
-    if (settle) settle();
-    if (!now_) return;
+    if (!orders()) return;
     std::vector<int> who;
     for (int i : companies) if (i >= 0 && size_t(i) < now_->companies.size() && now_->companies[size_t(i)].held) who.push_back(i), report("release " + now_->companies[size_t(i)].name);
     now_->release(who);
@@ -180,8 +175,7 @@ int Game::planDelay(int battalion, const std::vector<sim::Task>& p) const {
     return 10;
 }
 bool Game::plan(int battalion, std::vector<sim::Task> p, std::vector<sim::Cue> cues) {
-    if (settle) settle();
-    if (!now_ || battalion < 0 || size_t(battalion) >= now_->battalions.size() || now_->battalions[size_t(battalion)].side != player) return false;
+    if (!orders() || battalion < 0 || size_t(battalion) >= now_->battalions.size() || now_->battalions[size_t(battalion)].side != player) return false;
     std::vector<sim::Task> all = p;
     for (auto& q : cues) all.push_back(q.then);
     const int d = planDelay(battalion, all);

@@ -133,7 +133,7 @@ public:
     // are still being placed for the hour, and the clock waits; the picture goes on. When `patient`, it does not come back before it is done.
     std::function<bool(int seconds)> runner;
     bool wakes = false;                                         // Asia's war is to be fought on its squares from the next hour on: the campaign layer does it, and sets this back
-    std::function<void()> settle;                               // the fields being made are finished first: an order must not go to a battle that is about to be replaced
+    std::function<bool()> fieldReady;                          // never exchange the displayed battle inside an order callback
     bool companies = false;                                     // a new war is fought by companies everywhere (ww2 --companies); else by the theatre's rules, with one battle led in person
     bool patient = false;                                       // for scripts and pictures: no frame to be kept, and the same war every time
     int seconds() const { return seconds_; }                    // to where the war has been brought; what is shown lies in the beat or minute before it
@@ -158,7 +158,7 @@ public:
     int planDelay(int battalion, const std::vector<sim::Task>& p) const;       // p: all its lines, those with a cue last
     // The guns' plan, whole: every fire of ours that is still to come or going on. Nothing new starts for kGunDelay minutes.
     std::vector<int> throwIn(int hq, int32_t x, int32_t y, const std::vector<int>& only);                                // everybody of this division who has not been in: sim::Battle::everybody()
-    void guns(std::vector<sim::FireTask> fires);
+    bool guns(std::vector<sim::FireTask> fires);
     sim::Battle* orders();                                      // for what he says to a staff (src/sim/reserve.cpp): the battle as it can take an order now; null without one
     // The staff above the battalions. Off by default: its planning still makes the game stutter. With it on, before
     // startMokra(), it lays its options before the player (Headquarters::options), and adopt() takes one.

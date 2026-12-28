@@ -4,6 +4,15 @@ click @row:II./Panzer_36
 click @company:5./Pz_36
 look 5./Pz_36 3000
 wait 0.5
+click 780 345 3
+expect order 5./Pz 36: move
+keydown shift
+click 810 320 3
+keyup shift
+note tracking You: 5./Pz 36 goes
+key Backspace
+note retained You: 5./Pz 36 goes
+clear
 # Lose focus during a right drag with Shift held. The next order must be immediate.
 keydown shift
 stroke 700 340 740 340 3 held
@@ -41,6 +50,16 @@ expect route undo: 5./Pz 36 \+0
 keydown shift
 click 810 320 3
 keyup shift
+clear
+drag @field:map 1210 555 3
+refuse order 5./Pz 36
+refuse route: 5./Pz 36
+click @field:undo
+expect route undo: 5./Pz 36 \+0
+keydown shift
+click @field:map 3
+keyup shift
+expect route: 5./Pz 36 \+1
 click @field:map
 expect field map: focus
 click @hud:field

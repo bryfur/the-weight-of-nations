@@ -1,5 +1,6 @@
 #include "ui.hpp"
 #include "formation.hpp"
+#include "dependency.hpp"
 #include "sound/cue.hpp"
 #include <SDL3/SDL.h>
 
@@ -263,41 +264,47 @@ void Ui::routeOrder(app::Game& g, Order o, Spot at) {
         refusedAt_ = -1;
         return;
     }
+    Battle* b = tell(g);
+    if (!b) return;
     if (!(mod_ & SDL_KMOD_SHIFT)) {
         if (o == Order::Move) sendTo(g, at);
         else command(g, o, at);
         return;
     }
-    Battle* b = g.orders();
-    if (!b) return;
-    int failed = 0;
+    int failed = 0, accepted = 0;
     Errand replaced;
     for (const auto& slot : formation(*b, who, at.x - g.scene.x, at.y - g.scene.y)) {
         const auto& c = b->companies[size_t(slot.company)];
         const auto kind = types[c.type].branch == Branch::Artillery ? Order::Move : o;
         if (!b->enqueue(slot.company, kind, int32_t(slot.x), int32_t(slot.y))) { ++failed; continue; }
-        replaced.who.push_back(slot.company);
+        ++accepted;
+        if (c.route.empty()) replaced.who.push_back(slot.company);
+        else for (auto& d : watching_.errands)
+            if (!d.over && std::find(d.who.begin(), d.who.end(), slot.company) != d.who.end())
+                d.queued[slot.company] = c.route.size();
         g.report("route: " + c.name + say(" +%zu", c.route.size()));
     }
-    if (!replaced.who.empty()) {
-        errand(g, std::move(replaced));
+    if (accepted) {
+        if (!replaced.who.empty()) errand(g, std::move(replaced));
         stay();
         sound::play(sound::Cue::Pencil);
     }
     if (failed) refusal_ = say("%d could not add a leg. Check terrain or the 12-point limit.", failed), refusedAt_ = -1;
 }
 void Ui::routeUndo(app::Game& g) {
-    Battle* b = g.orders();
+    Battle* b = tell(g);
     if (!b) return;
     for (int i : able(g)) {
         auto& c = b->companies[size_t(i)];
         if (c.route.empty()) continue;
         c.route.pop_back();
+        for (auto& d : watching_.errands) if (d.queued.count(i)) d.queued[i] = c.route.size();
         g.report("route undo: " + c.name + say(" +%zu", c.route.size()));
     }
     sound::play(sound::Cue::Pencil);
 }
 bool Ui::fieldTarget(app::Game& g, app::View& v, float x, float y) {
+    if (!tell(g)) return true;
     if (able(g).empty()) {
         refusal_ = g.selected.empty() ? "Select a company first" : "They cannot take orders while retreating";
         refusedAt_ = -1;
@@ -343,12 +350,14 @@ void Ui::command(app::Game& g, Order o, Spot to) {
     stay();
 }
 void Ui::halt(app::Game& g) {
+    if (!tell(g)) return;
     tool_ = Tool::None;
     Errand replaced;
     for (int i : able(g)) { double x, y; g.toMap(g.now()->companies[size_t(i)], x, y); if (g.order(i, Order::Hold, x, y)) replaced.who.push_back(i); }
     if (!replaced.who.empty()) errand(g, std::move(replaced)), stay(), sound::play(sound::Cue::Pencil);
 }
-void Ui::fallBack(app::Game& g) {                               // each battalion to its own place behind the line
+void Ui::fallBack(app::Game& g) {
+    if (!tell(g)) return;
     auto who = able(g);
     tool_ = Tool::None;
     Errand replaced;
@@ -364,6 +373,7 @@ void Ui::fallBack(app::Game& g) {                               // each battalio
     if (!replaced.who.empty()) errand(g, std::move(replaced)), stay(), sound::play(sound::Cue::Pencil);
 }
 void Ui::release(app::Game& g) {
+    if (!tell(g)) return;
     tool_ = Tool::None;
     Errand replaced;
     replaced.who = g.selected;
@@ -412,6 +422,11 @@ int Ui::earliest(const app::Game& g, int b) const {
     return g.now()->tick + g.planDelay(b, t);
 }
 // Give the line in hand a time, or something to wait for.
+int Ui::cueNeighbour(const app::Game& g, int self, int current, int step) const {
+    return nextDependency(int(g.now()->battalions.size()), self, current, step,
+                          [&](int i) { return ownBattalion(g, i); });
+}
+
 void Ui::setCue(app::Game& g, int kind) {
     int b = openBattalion(g);
     if (b < 0 || task_ < 0 || task_ >= int(plan(g, b).size()) || locked(g, b, task_)) return;
@@ -426,8 +441,10 @@ void Ui::setCue(app::Game& g, int kind) {
     } else {
         if (!t.cued) t.cue = Cue{}, t.cue.x = t.x + n.faceX * 7 / 10, t.cue.y = t.y + n.faceY * 7 / 10;        // 700 m towards the enemy
         t.cue.when = Cue::When(kind), t.end = length, t.cued = true;
-        if (kind && (t.cue.battalion < 0 || t.cue.battalion == b))              // begin with a neighbour that is to attack
-            for (size_t i = 0; i < g.now()->battalions.size(); ++i) if (int(i) != b && ownBattalion(g, int(i)) && t.cue.battalion < 0) t.cue.battalion = int(i);
+        if (kind && (t.cue.battalion < 0 || t.cue.battalion == b)) {
+            t.cue.battalion = cueNeighbour(g, b, b, 1);
+            if (t.cue.battalion < 0) return;
+        }
     }
     p.erase(p.begin() + task_), p.push_back(t), task_ = int(p.size()) - 1;
     sortPlan(g, b);
@@ -565,7 +582,8 @@ std::vector<FireTask> Ui::guns(const app::Game& g) const {
 }
 void Ui::setGuns(app::Game& g, std::vector<FireTask> l, int chosen) {
     const FireTask c = chosen >= 0 && chosen < int(l.size()) ? l[size_t(chosen)] : FireTask{};
-    g.guns(std::move(l)), fire_ = -1;
+    if (!g.guns(std::move(l))) return;
+    fire_ = -1;
     auto now = guns(g);
     for (size_t i = 0; i < now.size(); ++i) if (now[i].start == c.start && now[i].x == c.x && now[i].y == c.y) fire_ = int(i);
 }
@@ -777,10 +795,7 @@ void Ui::update(app::View& v, app::Game& g) {
     if (was != aloft_ || (!aloft_ && table(g) != battle_)) {
         // A release in the new view must never complete the old view's gesture.
         tool_ = Tool::None;
-        boxing_ = rightDown_ = drawing_ = seaDraws_ = mine_ = onPaper_ = moved_ = false;
-        grip_ = NoGrip;
-        seaStroke_.clear();
-        live_ = {}, stroke_ = {};
+        cancelGesture();
         hint_.clear(), refusal_.clear();
     }
     if (!was && aloft_) g.pace.release();                       // what slowed the clock down there is no reason up here
@@ -831,6 +846,13 @@ void Ui::update(app::View& v, app::Game& g) {
 }
 
 // ---- Mouse and keys -----------------------------------------------------------------------------------------------
+void Ui::cancelGesture() {
+    boxing_ = drawing_ = rightDown_ = radarDown_ = seaDraws_ = moved_ = mine_ = onPaper_ = false;
+    grip_ = NoGrip;
+    seaStroke_.clear();
+    stroke_ = {}, live_ = {};
+}
+
 bool Ui::event(const SDL_Event& e, app::View& v, app::Game& g) {
     view_ = &v;
     if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_KEY_DOWN) inputAt_ = time_;
@@ -839,10 +861,7 @@ bool Ui::event(const SDL_Event& e, app::View& v, app::Game& g) {
     const bool blur = e.type == SDL_EVENT_WINDOW_FOCUS_LOST;
     if (blur || (e.type == SDL_EVENT_MOUSE_MOTION && !e.motion.state && (busy() || seaDraws_))) {
         if (drawing_ || seaDraws_) tool_ = Tool::None;
-        boxing_ = drawing_ = rightDown_ = seaDraws_ = moved_ = mine_ = onPaper_ = false;
-        grip_ = NoGrip;
-        seaStroke_.clear();
-        stroke_ = {}, live_ = {};
+        cancelGesture();
         if (blur) {
             inside_ = aimKey_ = false;
             tapped_ = 0;
@@ -899,16 +918,12 @@ bool Ui::tapped(app::Game& g) {
 bool Ui::down(float x, float y, int button, app::View& v, app::Game& g) {
     mx_ = x, my_ = y, inside_ = true;
     if (button != SDL_BUTTON_LEFT && button != SDL_BUTTON_RIGHT) return false;
+    if (rightDown_ || radarDown_) cancelGesture();
     pressX_ = x, pressY_ = y, moved_ = false, onPaper_ = false;
     if (auto* h = hot(x, y)) {
         onPaper_ = true;
         if (button == SDL_BUTTON_RIGHT && h->name == "field:map" && g.now() && !aloft_) {
-            const auto e = extent(g);
-            const Spot to{e.x + e.w * (x - radar_.x0) / (radar_.x1 - radar_.x0), e.y + e.h * (radar_.y1 - y) / (radar_.y1 - radar_.y0)};
-            if (tool_ == Tool::None || tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance) {
-                routeOrder(g, tool_ == Tool::Advance ? Order::Advance : tool_ == Tool::Attack || (mod_ & SDL_KMOD_CTRL) ? Order::Assault : Order::Move, to);
-                tool_ = Tool::None;
-            }
+            rightDown_ = radarDown_ = true;
             return true;
         }
         pressed_ = h->r, pressedAt_ = time_;
@@ -940,9 +955,24 @@ bool Ui::up(float x, float y, int button, int clicks, app::View& v, app::Game& g
     if (button == SDL_BUTTON_RIGHT) {
         if (!rightDown_) return onPaper_;
         rightDown_ = false;
-        if (moved_) return true;
+        const bool overview = std::exchange(radarDown_, false);
+        if (moved_ || std::hypot(x - pressX_, y - pressY_) > 9 * v.scale) return true;
+        if (overview) {
+            const auto* h = hot(x, y);
+            if (!h || h->name != "field:map" || !g.now()) return true;
+            if (tool_ != Tool::None && tool_ != Tool::Move && tool_ != Tool::Attack && tool_ != Tool::Advance) return true;
+            if (!tell(g)) return true;
+            const auto e = extent(g);
+            const Spot to{e.x + std::clamp(e.w * (x - radar_.x0) / (radar_.x1 - radar_.x0), 0., e.w - 1),
+                          e.y + std::clamp(e.h * (radar_.y1 - y) / (radar_.y1 - radar_.y0), 0., e.h - 1)};
+            routeOrder(g, tool_ == Tool::Advance ? Order::Advance :
+                tool_ == Tool::Attack || (mod_ & SDL_KMOD_CTRL) ? Order::Assault : Order::Move, to);
+            tool_ = Tool::None;
+            return true;
+        }
+        if (!g.now() || hot(x, y) || modal()) return true;
         if (tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance)
-            return hot(x, y) || fieldTarget(g, v, x, y);
+            return fieldTarget(g, v, x, y);
         if (tool_ != Tool::None) { tool_ = Tool::None; return true; }
         if (bridgeOrder(g, x, y)) return true;
         return fieldTarget(g, v, x, y);

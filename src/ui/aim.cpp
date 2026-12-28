@@ -67,7 +67,9 @@ int Ui::helper(const app::Game& g, int foe, const std::vector<int>& not_, bool a
     return best;
 }
 void Ui::strikeAt(app::Game& g, std::vector<int> who, int foe, bool more) {
-    const Battle& seen = *g.now();
+    Battle* b = tell(g);
+    if (!b) return;
+    const Battle& seen = *b;
     if (who.empty() || foe < 0 || size_t(foe) >= seen.companies.size()) return;
     const Assault a = attackOn(seen, who, foe);
     const Company e = seen.companies[size_t(foe)];
@@ -76,7 +78,6 @@ void Ui::strikeAt(app::Game& g, std::vector<int> who, int foe, bool more) {
     int at = 0;
     bool guns = false;
     int smoke = 0;
-    Battle* b = tell(g);
     for (const Blow& w : a.blows) {
         if (w.how == Blow::Shell) { guns = true; continue; }
         const double x = g.scene.x + w.x, y = g.scene.y + w.y;
@@ -173,6 +174,20 @@ void Ui::errands(app::Game& g) {
     const Battle& b = *g.before();
     for (Errand& d : watching_.errands) {
         if (d.over || (d.kind != Errand::Guns && b.tick < d.since)) continue;
+        // A queued leg has started. Stop renewing the old fire target for
+        // that company, but keep reporting peers still on the first leg.
+        if (!d.queued.empty()) {
+            std::erase_if(d.who, [&](int i) {
+                const auto it = d.queued.find(i);
+                if (it == d.queued.end()) return false;
+                if (size_t(i) >= g.now()->companies.size()) return true;
+                const auto& c = g.now()->companies[size_t(i)];
+                if (c.route.size() >= it->second) return false;
+                if (!c.gone()) d.men -= c.men, d.machines -= c.vehiclesRunning();
+                return true;
+            });
+            if (d.who.empty()) { d.over = true; d.told = -1; continue; }
+        }
         std::vector<int> left;
         int men = 0, machines = 0, near = INT_MAX, moving = 0;
         for (int i : d.who) if (size_t(i) < b.companies.size()) {

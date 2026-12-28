@@ -147,7 +147,7 @@ std::string Ui::paceWords(double times) {
 // Observe releases the field. Assist restores staff initiative without revoking
 // direct orders. Command leaves existing plans in force but stops new staff plans.
 void Ui::fieldControl(app::Game& g, int mode) {
-    Battle* b = g.orders();
+    Battle* b = tell(g);
     if (!b) return;
     if (mode == 0) {
         std::vector<int> all;
@@ -671,9 +671,10 @@ void Ui::planSheet(Paint& p, app::Game& g) {
         const int soon = n.arrives >= 0 && !changed ? n.arrives : earliest(g, b);
         const bool begun = !t->cued && task_ == n.task && (n.phase != Forming || !attack) && !changed;
         static const char* const kinds[] = {"Time", "Enemy", "Taken", "Stopped"};
+        const bool neighbour = cueNeighbour(g, b, b, 1) >= 0;
         const float kw = (r - 26 * s - x) / 4;
         for (int i = 0; i < 4; ++i)                             // what it waits for
-            button(p, {x + float(i) * kw, y + 1 * s, x + float(i + 1) * kw - 3 * s, y + 20 * s}, kinds[i], 0, t->cued ? int(t->cue.when) == i - 1 : i == 0, begun ? std::function<void()>{} : [this, &g, i] { setCue(g, i - 1); }, kBlue);
+            button(p, {x + float(i) * kw, y + 1 * s, x + float(i + 1) * kw - 3 * s, y + 20 * s}, kinds[i], 0, t->cued ? int(t->cue.when) == i - 1 : i == 0, begun || (i >= 2 && !neighbour) ? std::function<void()>{} : [this, &g, i] { setCue(g, i - 1); }, kBlue);
         y += 25 * s;
         if (!t->cued) field(attack ? "Attack at" : "From", clock(t->start), begun ? std::function<void(int)>{} : [this, &g](int d) { shiftTime(g, false, d * 5); }, changed && t->start < soon);
         else if (t->cue.when == Cue::Enemy) field("Enemy at", words_.near(g, t->cue.x, t->cue.y), [this, &g](int d) {
@@ -681,10 +682,10 @@ void Ui::planSheet(Paint& p, app::Game& g) {
             if (k >= 0 && task_ >= 0 && task_ < int(plan(g, k).size())) { int& v = draft(g, k)[size_t(task_)].cue.reach; v = std::clamp(v + d * 100, 200, 2000); }
         }, false, true);
         else field(t->cue.when == Cue::Taken ? "After success of" : "After failure of", t->cue.battalion >= 0 ? shortName(Words::bare(g, g.now()->battalions[size_t(t->cue.battalion)])) : "", [this, &g](int d) {
-            int k = openBattalion(g), all = int(g.now()->battalions.size());
+            int k = openBattalion(g);
             if (k < 0 || task_ < 0 || task_ >= int(plan(g, k).size())) return;
             int& v = draft(g, k)[size_t(task_)].cue.battalion;
-            do v = (v + d + all) % all; while (v == k || !ownBattalion(g, v));
+            v = cueNeighbour(g, k, v, d);
         }, false, true);
         if (attack) {
             field(t->cued ? "For" : "Until", t->cued ? say("%d:%02d", t->end / 60, t->end % 60) : clock(t->end), [this, &g](int d) { shiftTime(g, true, d * 5); });

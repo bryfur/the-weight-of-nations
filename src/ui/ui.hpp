@@ -88,6 +88,9 @@ private:
     void fieldControl(app::Game&, int mode);
     bool fieldMapOn_ = true;
     Rect radar_{};
+    bool radarDown_ = false;
+    void cancelGesture();
+    int cueNeighbour(const app::Game&, int self, int current, int step) const;
     int observing_ = -2;
     void halt(app::Game&);
     void fallBack(app::Game&);
@@ -1056,6 +1059,7 @@ private:
     struct Errand {
         enum Kind : uint8_t { Strike, Go, Guns, Smoke } kind = Go;
         std::vector<int> who;                                   // companies
+        std::map<int, size_t> queued;                           // legs behind the tracked order, by company
         int foe = -1, since = 0, until = 0, called = 0, lastSeen = -1, told = -1;       // minutes; told: when it was over
         Spot at;                                                // on the map
         std::string what, says, help;                           // the order; how it stands; what they cannot do

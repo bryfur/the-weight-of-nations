@@ -1,5 +1,6 @@
 // The player's hold on the battle: direct orders, release, changed plans, and formations. No map needed.
 #include "attack.hpp"
+#include "dependency.hpp"
 #include <cstdio>
 #include <memory>
 #include <set>
@@ -25,6 +26,35 @@ static std::unique_ptr<Battle> field() {                        // 12.8 km of op
 static int east(const Battle& b, int c) { return b.companies[size_t(c)].x / 10; }
 
 int main() {
+    for (int step : {-1, 1}) {
+        auto solo = [](int i) { return i == 0; };
+        check(ui::nextDependency(1, 0, 0, step, solo) == -1, "a lone battalion has no dependency");
+        check(ui::nextDependency(3, 0, -1, step, solo) == -1, "enemy battalions cannot trigger a plan");
+        check(ui::nextDependency(3, 0, 0, step, [](int i) { return i != 1; }) == 2, "skip self and enemy in either direction");
+    }
+    {
+        auto p = field();
+        p->enqueue(0, Order::Move, 2300, 2600);
+        p->enqueue(0, Order::Advance, 2600, 2600);
+        p->enqueue(0, Order::Move, 12700, 2600);
+        p->enqueue(0, Order::Move, 3000, 2600);
+        auto ground = field();
+        const auto& c = p->companies[0];
+        check(p->move(ground->ground, 320, 320) && c.goalX == 26200 && c.goalY == 29200 &&
+              c.route.size() == 1 && c.route[0].x == 2920 && c.route[0].y == 2920 &&
+              c.route[0].order == Order::Advance, "shift queued legs, stop at the first clipped waypoint");
+        check(ground->load(p->save()), "shifted route still loads");
+    }
+    {
+        auto p = field();
+        p->enqueue(0, Order::Move, 3000, 2600);
+        p->enqueue(0, Order::Advance, 3500, 2600);
+        p->release(p->battalions[0].companies);
+        for (int n = 0; n < 12; ++n) p->pulse();
+        const auto& c = p->companies[0];
+        check(!c.held && c.path.empty() && c.route.empty() && east(*p, 0) == 2000,
+              "release with no current staff task stops the direct march");
+    }
     {
         auto p = field();
         check(p->enqueue(0, Order::Move, 2010, 2600) && p->enqueue(0, Order::Advance, 2020, 2600) &&
