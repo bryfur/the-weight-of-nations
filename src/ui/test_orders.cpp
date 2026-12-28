@@ -27,6 +27,19 @@ static int east(const Battle& b, int c) { return b.companies[size_t(c)].x / 10; 
 int main() {
     {
         auto p = field();
+        auto& c = p->companies[0];
+        p->tell(0, Order::Move, 4000, 2600, 6);
+        p->tell(0, Order::Move, 2015, 2600, 0);
+        check(c.held && c.told.at < 0 && !c.path.empty() && c.goalX == 20150, "direct move immediately replaces a pending order");
+        p->step();
+        check(c.x == 20150, "a 15 metre adjustment moves the company");
+        p->tell(0, Order::Assault, 5000, 2600, 0);
+        p->call(0, Word::FireAt, 1);
+        p->tell(0, Order::Hold, 2015, 2600, 0);
+        check(c.path.empty() && c.order == Order::Hold && c.call.at < 0, "hold cancels the route and pending target immediately");
+    }
+    {
+        auto p = field();
         Battle& b = *p;
         b.companies[0].held = true;
         while (b.tick < 425) b.step();

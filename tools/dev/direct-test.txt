@@ -1,0 +1,45 @@
+# Mokra. Direct orders work while paused. Target with either button.
+wait 2
+click @row:II./Panzer_36
+click @company:5./Pz_36
+note help Right-click ground
+look 5./Pz_36 1600
+wait 0.6
+click @button:Move
+note target Click target
+no @strip:good
+click 780 345 3
+expect order 5./Pz 36: move .* now
+note resume Move .*Space to resume
+note progress m to go
+shot direct-route
+clear
+key t
+click 780 345 3
+expect order 5./Pz 36: assault .* now
+note attack Attack .*Space to resume
+key h
+note hold Hold .*Space to resume
+key m
+key Escape
+clear
+click 780 345 3
+expect order 5./Pz 36: move .* now
+key l
+expect release 5./Pz 36
+look 5./Pz_36 300
+wait 1
+mousemove 640 360
+wheel 14
+wait 2
+shot direct-close
+clear
+click 850 340 3
+expect order 5./Pz 36: move .* now
+note short [0-9]+ m to go
+shot direct-nudge
+key 3
+go
+wait 3
+note arrived in place
+shot direct-after

@@ -74,7 +74,11 @@ std::string Words::doing(const app::Game& g, const sim::Company& c) const {
     if (c.state == State::Stalled) s = "Pinned down " + here + ".";
     else if (c.path.empty()) s = (c.dug > 300 ? "Dug in " : "In position ") + here + ".";
     else if (c.wait > 0) s = (c.order == Order::Assault ? "Attacks " : c.order == Order::FallBack ? "Falls back to " : "Moves to ") + there + " at " + clock(g.now()->tick + c.wait) + ".";
-    else s = (c.order == Order::Assault ? "Attacking " : c.order == Order::FallBack ? "Falling back to " : "On the way to ") + there + say(", %.1f km to go.", std::hypot(c.goalX - c.x, c.goalY - c.y) / 10000);
+    else {
+        const double metres = std::hypot(c.goalX - c.x, c.goalY - c.y) / 10;
+        s = (c.order == Order::Assault ? "Attacking " : c.order == Order::FallBack ? "Falling back to " : "On the way to ") + there +
+            (metres < 1000 ? say(", %.0f m to go.", metres) : say(", %.1f km to go.", metres / 1000));
+    }
     if (c.told.at >= 0) {
         const std::string to = goal(g, c.told.x, c.told.y);
         s += " New order for " + clock(c.told.at) + ": " + (c.told.order == Order::Hold ? "hold" : (c.told.order == Order::Assault ? "attack " : c.told.order == Order::FallBack ? "fall back to " : "move to ") + to) + ".";

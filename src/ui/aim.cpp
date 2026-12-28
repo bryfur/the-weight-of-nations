@@ -10,7 +10,7 @@
 namespace ui {
 using namespace sim;
 namespace {
-std::string far_(double metres) { return metres < 950 ? say("%d m", std::max(1, int(std::lround(metres / 50))) * 50) : say("%.1f km", metres / 1000); }
+std::string far_(double metres) { return metres < 950 ? say("%d m", int(std::lround(metres))) : say("%.1f km", metres / 1000); }
 bool infront(const Company& c) { const Branch k = types[c.type].branch; return k != Branch::Artillery && k != Branch::Train && k != Branch::AntiAir; }
 std::string kindOf(std::string s) { for (const char* w : {"Polish ", "German ", "French ", "British ", "Soviet ", "Italian "}) if (s.starts_with(w)) s = s.substr(std::strlen(w)); return s; }
 }  // namespace
@@ -128,19 +128,27 @@ void Ui::sendTo(app::Game& g, Spot to) {
     const Battle& b = *g.now();
     auto who = able(g);
     if (who.empty()) return;
+    std::vector<int> sent;
     int stuck = 0, hidden = 0, inf = 0;
     double most = 0;
     for (auto& s : formation(b, who, to.x - g.scene.x, to.y - g.scene.y)) {
         const Company& c = g.now()->companies[size_t(s.company)];
         double x = s.x, y = s.y;
-        if (infront(c) && !armoured(c)) ++inf, hidden += toCover(b, x, y);
-        most = std::max(most, std::hypot(x - c.x / 10.0, y - c.y / 10.0));
+        if (who.size() > 1 && infront(c) && !armoured(c)) ++inf, hidden += toCover(b, x, y);
+        // Measure the accepted destination, including fallback from a blocked slot.
         if (!g.order(s.company, Order::Move, g.scene.x + x, g.scene.y + y) && !g.order(s.company, Order::Move, to.x, to.y)) ++stuck;
+        else {
+            const auto& ordered = g.now()->companies[size_t(s.company)];
+            most = std::max(most, std::hypot(ordered.goalX - ordered.x, ordered.goalY - ordered.y) / 10);
+            sent.push_back(s.company);
+        }
     }
     if (stuck < int(who.size())) sound::play(sound::Cue::Pencil);
     if (stuck) { refusal_ = stuck == int(who.size()) ? "They cannot get there" : say("%d of them cannot get there", stuck), refusedAt_ = -1; if (stuck == int(who.size())) return; }
+    who = std::move(sent);
     Errand d;
     d.kind = Errand::Go, d.who = who, d.since = b.tick, d.at = to;
+    d.says = g.paused ? "paused" : "ordered";
     const auto c = b.ground.coverAt(int32_t(to.x - g.scene.x), int32_t(to.y - g.scene.y));
     d.what = names(g, who) + (who.size() == 1 ? " goes " : " go ") + place(g, int32_t(to.x - g.scene.x), int32_t(to.y - g.scene.y)) + ", " + far_(most) + (hidden && hidden == inf ? c == Buildings ? ", into the houses" : ", into cover" : inf ? ", open ground" : "");
     errand(g, std::move(d)), stay();
@@ -150,6 +158,8 @@ void Ui::errand(app::Game& g, Errand d) {
     auto& all = watching_.errands;
     std::erase_if(all, [&](const Errand& o) { return o.over || (o.kind != Errand::Guns && !d.who.empty() && std::all_of(o.who.begin(), o.who.end(), [&](int i) { return std::find(d.who.begin(), d.who.end(), i) != d.who.end(); })); });
     for (Errand& o : all) if (o.kind != Errand::Guns) std::erase_if(o.who, [&](int i) { return std::find(d.who.begin(), d.who.end(), i) != d.who.end(); });
+    // A replacement without a new tracking entry (hold, release, ground assault).
+    if (d.what.empty()) return;
     d.shown = time_;
     g.report("errand: " + d.what + (d.help.empty() ? "" : " / " + d.help));
     all.push_back(std::move(d));
@@ -158,18 +168,20 @@ void Ui::errand(app::Game& g, Errand d) {
 }
 void Ui::stay() { watching_.follow = false, watching_.arm = false, lead_.free = true, lead_.flight.on = false; }           // he leads here: the map stays
 
-// Once a minute: how far each has come, and its end.
+// At each simulation beat, check progress against the current route.
 void Ui::errands(app::Game& g) {
     const Battle& b = *g.before();
     for (Errand& d : watching_.errands) {
-        if (d.over) continue;
+        if (d.over || (d.kind != Errand::Guns && b.tick < d.since)) continue;
         std::vector<int> left;
         int men = 0, machines = 0, near = INT_MAX, moving = 0;
         for (int i : d.who) if (size_t(i) < b.companies.size()) {
             const Company& c = b.companies[size_t(i)];
             men += c.gone() ? 0 : c.men, machines += c.gone() ? 0 : c.vehiclesRunning();
             if (c.gone() || c.state == State::Routed) continue;
-            left.push_back(i), moving += c.moving || c.told.at >= 0 || !c.path.empty();
+            // The last rendered position can predate an order given while paused.
+            const auto& order = g.now()->companies[size_t(i)];
+            left.push_back(i), moving += order.moving || order.told.at >= 0 || !order.path.empty();
             near = std::min(near, int(std::hypot(c.x / 10.0 + g.scene.x - d.at.x, c.y / 10.0 + g.scene.y - d.at.y)));
         }
         const std::string price = d.machines - machines > 0 ? say(", %d of our tanks out", d.machines - machines) : d.men - men > 4 ? say(", %d men lost", d.men - men) : "";
@@ -188,7 +200,12 @@ void Ui::errands(app::Game& g) {
             continue;
         }
         if (left.empty()) { end("beaten off", 2, d.kind == Errand::Strike ? "Your attack is beaten off: " + names(g, d.who) + (d.who.size() == 1 ? " has" : " have") + " broken" : ""); continue; }
-        if (d.kind == Errand::Go) { if (moving) d.says = near > 150 ? far_(near) + " to go" : "arriving"; else end("in place", 1, ""); continue; }
+        if (d.kind == Errand::Go) {
+            if (!moving) end("in place", 1, "");
+            else if (std::all_of(left.begin(), left.end(), [&](int i) { return b.companies[size_t(i)].state == State::Stalled; })) d.says = "pinned";
+            else d.says = near > 150 ? far_(near) + " to go" : "approaching";
+            continue;
+        }
         if (d.foe < 0 || size_t(d.foe) >= b.companies.size()) { d.over = true; continue; }
         const Company& e = b.companies[size_t(d.foe)];
         const std::string him = foeName(g, d.foe);
@@ -197,7 +214,7 @@ void Ui::errands(app::Game& g) {
             // The word wears off after ten minutes, the order does not; and whoever has reached his place while the enemy has moved goes after him.
             if (Battle* now = b.tick - d.called >= kWordLasts - 1 ? g.orders() : nullptr) { d.called = b.tick; for (int i : left) if (now->companies[size_t(i)].held) now->call(i, Word::FireAt, d.foe); }
         }
-        const std::string by = b.tick - d.since < 3 ? " before the order has reached them" : " before " + names(g, left);         // what happens in the same minute is not theirs
+        const std::string by = b.tick == d.since ? " as the order is given" : " before " + names(g, left);         // what happens in the same minute is not theirs
         if (e.gone()) { end("destroyed", 1, "The " + him + " is no more" + (b.tick - d.since < 3 ? "" : ": " + names(g, left))); continue; }
         if (e.state == State::Routed) { end("he runs", 1, "The " + him + " breaks" + by); continue; }
         if (e.state == State::Withdrawing) { end("he falls back", 1, "The " + him + " falls back" + by); continue; }

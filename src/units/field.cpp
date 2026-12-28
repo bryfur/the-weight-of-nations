@@ -109,6 +109,10 @@ void Field::stand(const sim::Battle& b, const sim::Battle* before, int i, Stance
     const bool guns = ty.branch == Branch::Artillery || ty.branch == Branch::AntiTank || ty.branch == Branch::AntiAir;
     if (how == Travel::Rail) o.form = Line;
     else if (t.cast->works) o.form = Rest;
+    // An armoured company shifting a few metres keeps its spacing. Forming a
+    // road column for a short adjustment can move vehicles past the destination.
+    else if (how == Travel::Own && c.held && q && p.form == Rest && !o.assault && !o.fleeing && t.quiet >= 20 &&
+             hyp(float(c.goalX - q->x), float(c.goalY - q->y)) < 400) o.form = Rest;
     else if (o.moving && !o.assault && !o.fleeing && c.state == State::Ready && (before && p.form == Column ? t.quiet > 0 : (o.step > float(ty.assault) * 1.2f && t.quiet > 0.99f) || t.quiet > 12)) o.form = Column;
     else if (t.cast->unarmed || t.cast->escort || (t.cast->service && p.form == Column && before && c.suppression > 600)) o.form = Column;      // they do not deploy: under aircraft they leave the road, see layout()
     else if (!o.moving && !c.path.empty() && t.quiet > 3 && (quiet || (before && p.form == Column))) o.form = Column;       // a halt on the way

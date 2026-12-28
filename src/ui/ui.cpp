@@ -243,7 +243,7 @@ std::vector<int> Ui::able(const app::Game& g) const {
     std::vector<int> out;
     for (int i : g.selected) {
         auto& c = g.now()->companies[size_t(i)];
-        if (own(g, i) && !c.gone() && c.state != State::Routed) out.push_back(i);
+        if (own(g, i) && (c.state == State::Ready || c.state == State::Stalled)) out.push_back(i);
     }
     return out;
 }
@@ -252,6 +252,7 @@ std::vector<int> Ui::able(const app::Game& g) const {
 void Ui::command(app::Game& g, Order o, Spot to) {
     auto who = able(g);
     if (who.empty()) return;
+    Errand replaced;
     int stuck = 0;
     for (auto& s : formation(*g.now(), who, to.x - g.scene.x, to.y - g.scene.y)) {
         auto& c = g.now()->companies[size_t(s.company)];
@@ -259,28 +260,41 @@ void Ui::command(app::Game& g, Order o, Spot to) {
         double x = g.scene.x + s.x, y = g.scene.y + s.y;
         // A place in the line that cannot be reached: go to the middle instead.
         if (!g.order(s.company, guns ? Order::Move : o, x, y) && !g.order(s.company, guns ? Order::Move : o, to.x, to.y)) ++stuck;
+        else replaced.who.push_back(s.company);
     }
+    if (!replaced.who.empty()) errand(g, std::move(replaced));
     if (stuck < int(who.size())) sound::play(sound::Cue::Pencil);
     if (stuck) refusal_ = stuck == int(who.size()) ? "They cannot get there" : say("%d of them cannot get there", stuck), refusedAt_ = -1;
     stay();
 }
 void Ui::halt(app::Game& g) {
-    if (!able(g).empty()) sound::play(sound::Cue::Pencil);
-    for (int i : able(g)) { double x, y; g.toMap(g.now()->companies[size_t(i)], x, y), g.order(i, Order::Hold, x, y); }
+    tool_ = Tool::None;
+    Errand replaced;
+    for (int i : able(g)) { double x, y; g.toMap(g.now()->companies[size_t(i)], x, y); if (g.order(i, Order::Hold, x, y)) replaced.who.push_back(i); }
+    if (!replaced.who.empty()) errand(g, std::move(replaced)), stay(), sound::play(sound::Cue::Pencil);
 }
 void Ui::fallBack(app::Game& g) {                               // each battalion to its own place behind the line
     auto who = able(g);
-    if (!who.empty()) sound::play(sound::Cue::Pencil);
+    tool_ = Tool::None;
+    Errand replaced;
     for (size_t b = 0; b < g.now()->battalions.size(); ++b) {
         std::vector<int> mine;
         for (int i : who) if (g.now()->companies[size_t(i)].battalion == int(b)) mine.push_back(i);
         if (mine.empty()) continue;
         auto& n = g.now()->battalions[b];
         for (auto& s : formation(*g.now(), mine, n.rallyX, n.rallyY))
-            if (!g.order(s.company, Order::FallBack, g.scene.x + s.x, g.scene.y + s.y)) g.order(s.company, Order::FallBack, g.scene.x + n.rallyX, g.scene.y + n.rallyY);
+            if (g.order(s.company, Order::FallBack, g.scene.x + s.x, g.scene.y + s.y) || g.order(s.company, Order::FallBack, g.scene.x + n.rallyX, g.scene.y + n.rallyY)) replaced.who.push_back(s.company);
     }
+    if (replaced.who.size() < who.size()) refusal_ = "Some companies cannot reach a rally point", refusedAt_ = -1;
+    if (!replaced.who.empty()) errand(g, std::move(replaced)), stay(), sound::play(sound::Cue::Pencil);
 }
-void Ui::release(app::Game& g) { g.release(g.selected); }
+void Ui::release(app::Game& g) {
+    tool_ = Tool::None;
+    Errand replaced;
+    replaced.who = g.selected;
+    errand(g, std::move(replaced));
+    g.release(g.selected);
+}
 
 void Ui::speed(app::Game& g, int step) { g.pace.set(g.pace.notch[g.pace.row()] + step); }
 void Ui::lock_(app::Game& g) {                                  // the pace stays as the player set it, however close he looks
@@ -739,7 +753,7 @@ bool Ui::event(const SDL_Event& e, app::View& v, app::Game& g) {
     case SDL_EVENT_QUIT: return !leave(g);                      // the window is closed: as with Leave on the menu
     case SDL_EVENT_MOUSE_MOTION: {
         mx_ = e.motion.x * k, my_ = e.motion.y * k, inside_ = true;
-        if (std::hypot(mx_ - pressX_, my_ - pressY_) > 5 * v.scale) moved_ = true;
+        if (std::hypot(mx_ - pressX_, my_ - pressY_) > (rightDown_ && !aloft_ ? 9 : 5) * v.scale) moved_ = true;
         if (rightDown_) return !moved_;                         // the map follows once the hand has really moved
         Spot at;
         if (grip_ && moved_ && v.pick(mx_, my_, at.x, at.y)) aloft_ ? warDrag(g, at) : drag(g, at);
@@ -797,6 +811,7 @@ bool Ui::down(float x, float y, int button, app::View& v, app::Game& g) {
         auto under = unitsAt(v, g, x, y);
         if (tool_ == Tool::Attack && !under.empty() && g.now()->companies[size_t(under[0])].side != g.player) strikeAt(g, able(g), under[0]);
         else if (land) tool_ == Tool::Move ? sendTo(g, at) : command(g, Order::Assault, at);
+        else { refusal_ = "Pick a point on the ground", refusedAt_ = -1; return true; }
         tool_ = Tool::None, onPaper_ = true;
         return true;
     }
@@ -816,6 +831,10 @@ bool Ui::up(float x, float y, int button, int clicks, app::View& v, app::Game& g
         if (!rightDown_) return onPaper_;
         rightDown_ = false;
         if (moved_) return true;
+        if (tool_ == Tool::Move || tool_ == Tool::Attack) {
+            if (hot(x, y)) return true;
+            return down(x, y, SDL_BUTTON_LEFT, v, g);
+        }
         if (tool_ != Tool::None) { tool_ = Tool::None; return true; }
         if (bridgeOrder(g, x, y)) return true;
         if (able(g).empty()) { refusal_ = g.selected.empty() ? "Choose somebody first: a click on a company, or a box round several" : "They can take no order now", refusedAt_ = -1; return true; }
@@ -824,7 +843,7 @@ bool Ui::up(float x, float y, int button, int clicks, app::View& v, app::Game& g
         int on = under.empty() ? -1 : under[0];
         bool enemy = on >= 0 && g.now()->companies[size_t(on)].side != g.player;
         if (enemy) { strikeAt(g, able(g), on); return true; }
-        if (!v.pick(x, y, at.x, at.y)) return true;
+        if (!v.pick(x, y, at.x, at.y)) { refusal_ = "Pick a point on the ground", refusedAt_ = -1; return true; }
         mod_ & SDL_KMOD_CTRL ? command(g, Order::Assault, at) : sendTo(g, at);
         return true;
     }

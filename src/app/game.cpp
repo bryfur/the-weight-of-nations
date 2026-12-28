@@ -144,18 +144,16 @@ bool Game::order(int company, sim::Order o, double mapX, double mapY) {
     if (settle) settle();
     if (!now_ || company < 0 || size_t(company) >= now_->companies.size()) return false;
     const auto& c = now_->companies[size_t(company)];
-    if (c.side != player || c.gone() || c.state == sim::State::Routed) return false;
+    if (c.side != player || (c.state != sim::State::Ready && c.state != sim::State::Stalled)) return false;
     auto x = int32_t(mapX - scene.x), y = int32_t(mapY - scene.y);
-    if (!now_->ground.inside(x / now_->ground.cell, y / now_->ground.cell)) return false;
+    if (x < 0 || y < 0 || !now_->ground.inside(x / now_->ground.cell, y / now_->ground.cell)) return false;
     std::vector<int32_t> way;
-    bool far = std::abs(x * 10 - c.x) + std::abs(y * 10 - c.y) >= 400, armour = sim::types[c.type].vehicles[0].vehicle >= 0;
+    bool far = x != c.x / 10 || y != c.y / 10, armour = sim::types[c.type].vehicles[0].vehicle >= 0;
     const sim::Mover who = armour ? std::max(sim::moverOf(c), sim::Mover::Light) : sim::Mover::Men;
     if (far && !now_->ground.path(c.x / 10, c.y / 10, x, y, who, way)) return false;
-    // The clock stands between two ticks, so this is the same as giving the order as the next one begins.
-    const int wait = delay(company);
-    now_->tell(company, o, x, y, wait);
+    now_->tell(company, o, x, y, 0);
     static const char* const names[] = {"hold", "move", "assault", "fall back"};
-    report("order " + c.name + ": " + names[int(o)] + " to " + std::to_string(x) + "," + std::to_string(y) + " in " + std::to_string(wait));
+    report("order " + c.name + ": " + names[int(o)] + " to " + std::to_string(x) + "," + std::to_string(y) + " now");
     return true;
 }
 void Game::release(const std::vector<int>& companies) {
@@ -169,12 +167,6 @@ void Game::release(const std::vector<int>& companies) {
         for (int i : b.companies) all &= now_->companies[size_t(i)].gone() || std::find(companies.begin(), companies.end(), i) != companies.end();
         if (all) b.held = false, report("release " + b.name);
     }
-}
-// Invented. Tank and armoured car companies have radio; the rest send runners. Heavy fire costs a minute more. An order
-// given while a minute is being shown counts from the end of it.
-int Game::delay(int company) const {
-    const auto& c = now_->companies[size_t(company)];
-    return (sim::types[c.type].vehicles[0].vehicle >= 0 ? 1 : 2) + (c.suppression >= 600);
 }
 // Invented, and far shorter than the design's two to four hours for a division, so that a day's battle can be steered:
 // ten minutes to shift what is already planned, twenty-five for something new.

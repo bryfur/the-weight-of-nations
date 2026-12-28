@@ -145,7 +145,7 @@ public:
     // between two pictures. Whoever may have a question for the player lays it on his desk here, and whoever sets `paused` stops it in that very hour.
     std::vector<std::function<void()>> onRun;
 
-    // Orders from the player. A company sets off after delay() minutes and is then held: its headquarters leaves it alone
+    // Orders from the player. A direct order takes effect immediately and the company is held: its headquarters leaves it alone
     // until release(). False if it cannot obey, or there is no way there.
     sim::Side player = sim::Side::First;                      // on which side of the battles his country and its friends stand: the first is Germany's, whoever he is
     bool order(int company, sim::Order o, double mapX, double mapY);
@@ -153,7 +153,6 @@ public:
     enum class Demolition { Charge, Fire, Spare, Unspare };
     bool demolish(size_t bridge, Demolition what, int company = -1);
     void release(const std::vector<int>& companies);            // and their battalions, if all of one is among them
-    int delay(int company) const;
     // A new plan for a battalion, which takes command of all its companies again. It arrives after planDelay() minutes.
     bool plan(int battalion, std::vector<sim::Task> p, std::vector<sim::Cue> cues = {});
     int planDelay(int battalion, const std::vector<sim::Task>& p) const;       // p: all its lines, those with a cue last

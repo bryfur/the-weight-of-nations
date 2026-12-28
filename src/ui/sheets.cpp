@@ -271,6 +271,33 @@ void Ui::buttons(Paint& p, app::Game& g, Rect r) {
     bool held = false;
     for (int i : g.selected) held |= g.now()->companies[size_t(i)].held;
     if (const int b = openBattalion(g); b >= 0) held |= g.now()->battalions[size_t(b)].held;
+    int direct = 0, pinned = 0, marching = 0, firing = 0;
+    const Company* first = nullptr;
+    bool mixed = false;
+    for (int i : g.selected) {
+        const auto& c = g.now()->companies[size_t(i)];
+        pinned += c.state == State::Stalled;
+        if (!c.held) continue;
+        ++direct;
+        if (!first) first = &c;
+        mixed |= c.order != first->order;
+        marching += !c.path.empty();
+        firing += (c.call.word == Word::FireAt && c.call.at >= 0) || c.under(Word::FireAt, g.now()->tick);
+    }
+    std::string text;
+    if (!can) text = "Cannot take orders while retreating";
+    else if (tool_ == Tool::Move || tool_ == Tool::Attack)
+        text = std::string(tool_ == Tool::Move ? "Move" : "Attack") + "   /   Click target   /   Esc cancels";
+    else if (!first) text = "Right-click ground to move or enemy to attack";
+    else {
+        text = mixed ? "Direct orders" : first->order == Order::Assault ? "Attack" : first->order == Order::FallBack ? "Fall back" :
+            first->order == Order::Move ? "Move" : firing ? "Engage from here" : "Hold";
+        if (direct > 1) text += say("  ×%d", direct);
+        if (pinned) text += say("   /   %d pinned", pinned);
+        if (g.paused) text += "   /   Space to resume";
+        else if (!pinned && marching && first->order == Order::Move) text += "   /   Stops short of enemies";
+    }
+    p.sign(r.x0, r.y0 - 7 * s, fits(p, text, 12, r.x1 - r.x0), 12, !can || pinned ? kRed : kBlue);
     const float w = (r.x1 - r.x0 - gap * 4) / 5;
     auto at = [&](int i, float n = 1) { return Rect{r.x0 + float(i) * (w + gap), r.y0, r.x0 + float(i) * (w + gap) + w * n, r.y1}; };
     auto f = [&](std::function<void()> c) { return can ? c : std::function<void()>{}; };
@@ -293,8 +320,9 @@ void Ui::companySheet(Paint& p, app::Game& g, int i) {
     int lines = 1;
     for (int k = 0; k < kKinds; ++k) lines += t.vehicles[k].vehicle >= 0;
     for (int k = 0; k < kGroups; ++k) lines += t.group[k].weapon >= 0;
-    auto words = p.wrap(words_.doing(g, c), 13.5f, w - 24 * s);
-    const float h = (56 + float(words.size()) * 16 + 10 + float(lines) * 19 + 8 + 3 * 16 + 44) * s, x0 = kEdge * s, y0 = p.v.h - kEdge * s - h;
+    const auto& current = g.now()->companies[size_t(i)];
+    auto words = p.wrap(words_.doing(g, current.held ? current : c), 13.5f, w - 24 * s);
+    const float h = (56 + float(words.size()) * 16 + 10 + float(lines) * 19 + 8 + 3 * 16 + 64) * s, x0 = kEdge * s, y0 = p.v.h - kEdge * s - h;
     unit_ = {x0, y0, x0 + w, y0 + h};
     const Laid laid = lay(p, 3);
     p.sheet(unit_, 3);
@@ -364,7 +392,7 @@ void Ui::groupSheet(Paint& p, app::Game& g) {
         words = p.wrap(held == int(g.selected.size()) ? "Under your orders." : words_.doing(g, b.battalions[size_t(open)]), 13.5f, w - 24 * s);
     }
     const bool rest = show < g.selected.size();
-    const float h = (62 + float(words.size()) * 16 + float(show + rest) * 20 + 48) * s, x0 = kEdge * s, y0 = p.v.h - kEdge * s - h;
+    const float h = (62 + float(words.size()) * 16 + float(show + rest) * 20 + 68) * s, x0 = kEdge * s, y0 = p.v.h - kEdge * s - h;
     unit_ = {x0, y0, x0 + w, y0 + h};
     const Laid laid = lay(p, 4);
     p.sheet(unit_, 4);
@@ -737,6 +765,10 @@ void Ui::tag(Paint& p, app::Game& g) {
     if (p.v.time - refusedAt_ < 1.8 && !refusal_.empty()) a = refusal_, ink = kRed;
     else if (!autosave_.warning.empty()) a = autosave_.warning, ink = kRed;
     else if (!hint_.empty()) a = std::exchange(hint_, "");
+    else if ((tool_ == Tool::Move || tool_ == Tool::Attack) && !hot(mx_, my_)) {
+        a = tool_ == Tool::Move ? "Move here" : "Attack here";
+        b = "Click to order";
+    }
     else if (aimTag(g, a, b, ink)) {}
     else if (g.hovered >= 0 && !marked(g, g.hovered)) {
         const Company& c = g.before()->companies[size_t(g.hovered)];

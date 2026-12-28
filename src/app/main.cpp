@@ -269,8 +269,9 @@ void App::corner(const app::View& v, float dt) {
     if (t) text_.add(16 * v.scale, v.h - 14 * v.scale, t, {13 * v.scale, 0xffe4efF4u, 0xb0201c18u});
 }
 
+static constexpr double kCloseView = 40.0;
 void App::zoom(double factor, double sx, double sy) {
-    goal_ = std::clamp(goal_ * factor, std::min(goal_, lowest(cam_.x, cam_.y, map::openCharts() > 1)), Camera::highest()), anchorX_ = sx, anchorY_ = sy, game_.look.wanted = false, ++game_.look.hands;
+    goal_ = std::clamp(goal_ * factor, std::min(goal_, lowest(cam_.x, cam_.y, map::openCharts() > 1, kCloseView)), Camera::highest()), anchorX_ = sx, anchorY_ = sy, game_.look.wanted = false, ++game_.look.hands;
 }
 
 // The title's slow drift, and flights from one place to another: at rest at both ends, and quick in between. True while it leads the camera.
@@ -316,7 +317,7 @@ void App::move(double dt) {
     game_.landsShown = terrain_.tint > 0 && !terrain_.going, game_.groundShown = terrain_.going, terrain_.lands(game_.lands), terrain_.globe.taken(game_.taken), terrain_.globe.scheme(game_.realms.empty() ? game_.beyond : game_.realms, !game_.realms.empty());
     const bool asia = map::openCharts() > 1;
     auto above = [&](double& dist, double x, double y) {
-        if (const double low = lowest(x, y, asia); dist < low) { if (!asia) wish_ = {dist, game_.look.hands}; dist = low; }
+        if (const double low = lowest(x, y, asia, kCloseView); dist < low) { if (!asia) wish_ = {dist, game_.look.hands}; dist = low; }
     };
     if (auto& l = game_.look; l.wanted && l.dist > 0) above(l.dist, l.x, l.y);
     if (fly(dt)) return;

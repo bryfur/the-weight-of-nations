@@ -15,7 +15,7 @@
 | Left click, left drag, double click | Select a company, all in a box, a battalion; Shift adds or takes out |
 | Ctrl and Shift with 1 to 9 | Make a control group; select it |
 | Right click | Move there, or attack an enemy there; with Ctrl attack in any case |
-| M, T, H, B | Move and attack (then click the place), hold here, fall back |
+| M, T, H, B | Move and attack (then either mouse button on the target), hold here, fall back |
 | Z | With armies in hand, on the map of the war: click a border or a front, or draw along it: they hold it from then on, wherever it moves, in peace too. Without armies: back to where one was; Shift+Z always |
 | X, C | With armies in hand, on the map of the war: paint a goal line or an arrow (out of a front they hold, part of them keeps it; how hard and when is on the slip, and Stop); paint a line to hold; drawn along the front it is the front, as with Z. Either button. Shift keeps the tool |
 | Ctrl+Z | Take back the last stroke | 
@@ -39,6 +39,20 @@ from the menu, by itself every morning at 05:00 and on leaving.
 Above about 100 km, or away from the battle, the papers are the war's: the armies, the war diary, losses, the morning report.
 There a click takes a division or a headquarters, a second click the next of a stack, a double click all of it, and a right click
 sends the divisions chosen somewhere. F6 shows supply.
+
+## Direct control in battle
+
+Select a company and right-click the ground to move. Right-click an enemy to
+engage it. A company may fire from its current position or seek a firing position.
+To push through contact, use **T** and click the ground, or **Ctrl + right-click**
+the ground. A regular move can stop short of enemies. Blue dashed routes show
+movement and solid red routes show assaults. **Esc** cancels targeting.
+
+Orders replace the previous route immediately. If paused, press **Space** to
+see troops move. Pinned companies wait until they recover. **H** holds the
+current position and **L** returns control to the battalion. A single company
+moves to the point you choose. Groups spread out and infantry may take nearby
+cover. The wheel now brings the camera as close as 40 metres.
 
 A battalion's orders open when all of it is selected. Its start line, the end of that line and its objective can be dragged;
 times change with the buttons or the wheel. Nothing is sent until it is approved, and then it takes time to arrive.

@@ -215,7 +215,7 @@ void Ui::drawOrders(Paint& p, app::Game& g) {
             for (size_t k = begin; k >= 2; k -= 2)              // the squares of the way, thinned out so that it runs smoothly
                 if (k == 2 || (begin - k) / 2 % 5 == 4) way.push_back({g.scene.x + path[k - 2], g.scene.y + path[k - 1]});
             const bool attack = o == Order::Assault, back = o == Order::FallBack;
-            const Text::Pen pen{alpha(kBlue, strength), alpha(kHalo, strength * 0.85f), 1.4f * s, attack ? 0 : back ? 5 * s : 12 * s, false};
+            const Text::Pen pen{alpha(attack ? kRed : kBlue, strength), alpha(kHalo, strength * 0.85f), 1.4f * s, attack ? 0 : back ? 5 * s : 12 * s, false};
             p.arrow(p.path(way), 1.8f * s, (attack ? 3.0f : 2.0f) * s, (attack ? 13 : 10) * s, pen);
         };
         const bool led = chosen && whole && !c.held;            // the battalion's arrow says it already
@@ -233,7 +233,7 @@ void Ui::drawOrders(Paint& p, app::Game& g) {
 void Ui::drawSelection(Paint& p, app::Game& g) {
     const float s = p.s;
     auto circle = [&](int i, uint32_t c, float w) {
-        double r = std::max(125.0, 21 * s * p.metresPerPixel());
+        double r = std::clamp(125.0, 21 * s * p.metresPerPixel(), 76 * s * p.metresPerPixel());
         p.stroke(p.ring(where(g, i), r, r), w * s, w * s, {c, alpha(kHalo, 0.85f), 1.5f * s, 0, false});
     };
     for (int i : g.selected) if (!marked(g, i)) circle(i, kBlue, 2.4f);         // a counter shows it itself

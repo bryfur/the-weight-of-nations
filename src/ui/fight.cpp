@@ -545,7 +545,7 @@ void Ui::fightStrip(Paint& p, app::Game& g) {
     if (std::none_of(g.now()->headquarters.begin(), g.now()->headquarters.end(), [&](const Headquarters& h) { return ownStaff(g, int(&h - g.now()->headquarters.data())); })) return;
     Watching& w = watching_;
     moments(g), fightFollow(g), fightAsk(g);
-    if (w.errandsAt != g.before()->tick) w.errandsAt = g.before()->tick, errands(g);
+    if (w.errandsAt != g.now()->seconds()) w.errandsAt = g.now()->seconds(), errands(g);
     if (!papers_ && !w.quest.on) return;                        // with the papers away only what he is asked lies there
     const float s = p.s, l = std::max(1.0f, s);
     const int h = w.hq;

@@ -33,8 +33,9 @@ public:
     void update(View& v, Game& g) override {
         gather(v, g);
         const units::Moment base = units::momentOf(v, g);
-        // Figures while they can move believably, counters when the clock runs too fast for them; in between a third of a second.
-        shown_ = g.paused || base.hurry < units::kTooFast * (shown_ ? 1.08f : 0.92f);
+        // Keep models visible at field speeds, even when the player resumes at close range.
+        const bool fieldSpeed = v.camera.dist < units::kFigureReach && g.speed <= 1.0;
+        shown_ = g.paused || fieldSpeed || base.hurry < units::kTooFast * (shown_ ? 1.08f : 0.92f);
         people_ = std::clamp(people_ + (shown_ ? v.dt : -v.dt) * 3, 0.0f, 1.0f);
         parked(v, g);
         for (auto& s : stages_) {

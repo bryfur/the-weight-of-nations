@@ -189,9 +189,9 @@ void Ui::stripSlip(Paint& p, app::Game& g) {
     for (auto& q : hots_) if (q.name == "fight:next") next = &q;
     if (!next) return;
     if (stripAt_ < 0) stripAt_ = time_, seenOn_ = ran_, sound::play(sound::Cue::Paper), g.report("lesson: the strip");
-    if (ran_ > seenOn_ || time_ - stripAt_ > 90) { stripTaught_ = true, writeSettings(g); return; }
+    if (!g.selected.empty() || ran_ > seenOn_ || time_ - stripAt_ > 90) { stripTaught_ = true, writeSettings(g); return; }
     const float s = p.s, w = 400 * s, x0 = std::floor(p.v.w / 2 - w / 2);
-    const auto lines = p.wrap("The division's own staff leads this battle. The strip below shows what comes next, and asks you when a decision is yours. This button runs the clock to that point; Map takes you back.", 14, w - 32 * s);
+    const auto lines = p.wrap("Select a company, then right-click to move or attack an enemy. Space resumes the battle. Your staff directs the rest. The circled button skips to the next event.", 14, w - 32 * s);
     const float h = (22 + float(lines.size()) * 18 + 32) * s, y0 = next->r.y0 - h - 150 * s;
     const float cx = (next->r.x0 + next->r.x1) / 2, cy = (next->r.y0 + next->r.y1) / 2, rx = (next->r.x1 - next->r.x0) / 2 + 9 * s, ry = (next->r.y1 - next->r.y0) / 2 + 8 * s, done = pencilled("ring:strip") * 6.7f;
     for (float a = 0; a < done; a += 0.22f) { const float b = std::min(done, a + 0.22f); p.t.line(cx + rx * std::cos(a - 2.2f), cy + ry * std::sin(a - 2.2f), cx + rx * std::cos(b - 2.2f), cy + ry * std::sin(b - 2.2f), 2.4f * s, 2.4f * s, {kBlue, 0, 0, 0, true}, a * 20); }
