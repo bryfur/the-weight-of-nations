@@ -2,7 +2,7 @@
 # France 1939, his armies wait: when war is declared those before the enemy ask; new divisions come into his reserve and he gives them to an army.
 wait 1
 click @menu:New_war
-click @choose:FR
+click @list:FR
 click @choose:begin
 expect begins as France, 1939
 wait 1

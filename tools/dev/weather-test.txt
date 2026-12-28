@@ -2,7 +2,7 @@
 # The ground through the year (src/ui/ground.cpp, src/campaign/sky.cpp): the ground view, the forecast beside the weeks and the slip of an attack, in October, December, March and July of 1941 and 1942.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1
 try @read:away

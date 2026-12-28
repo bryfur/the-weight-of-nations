@@ -1175,6 +1175,9 @@ private:
     bool fought_ = false;
     // desk.cpp: the front page, saving and opening, settings, and decisions of state
     enum Page { NoPage, Menu, Saves, Settings, Credits, KeyPage, Starts };
+    bool pageSeen_ = true;                                      // the last picture showed whatever modal() speaks of
+    int unseenFor_ = 0;                                         // pictures in which it did not
+    void unseen(app::Game&);
     void modals(Paint&, app::Game&);                           // whatever waits for an answer, on top of everything
     void menuSheet(Paint&, app::Game&);
     void savesPage(Paint&, app::Game&, Rect);

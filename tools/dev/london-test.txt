@@ -4,7 +4,7 @@ wait 1
 click @menu:New_war
 wait 0.3
 click @menu:Before_the_war
-click @choose:GB
+click @list:GB
 click @choose:begin
 expect begins as United Kingdom, 1936
 wait 1

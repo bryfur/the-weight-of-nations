@@ -16,7 +16,7 @@ wait 1
 click @over:anew
 wait 0.5
 no @over:on
-click @choose:FR
+click @list:FR
 click @choose:begin
 expect begins as France, 1939
 wait 1

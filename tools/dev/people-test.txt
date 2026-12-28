@@ -2,7 +2,7 @@
 # The papers of the commanders (docs/commanders.md) at any size: the card with a sheet beside it, the list for a post, the page of all of them. MORE="--size 2560x1440".
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1
 try @read:away

@@ -2,7 +2,7 @@
 # Germany 1939, the armies in the west while Poland is fought: nobody stops him for them there, but the button has them; they are told by one click, and once a week each says what came of it.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1
 try @read:away

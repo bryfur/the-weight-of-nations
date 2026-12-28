@@ -2,7 +2,7 @@
 # One goal line for three armies that hold a front together (docs/orders.md, step 2): one slip, one price and one hour for all; who goes with each; Stop for all.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1
 try @read:away

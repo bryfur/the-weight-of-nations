@@ -200,6 +200,40 @@ public:
                         for (int i = 60 * (1 + dice(8)); i-- > 0 && !g.paused;) run(1 / 60.0);
                     }
                     run(0.2);
+                    // Does the table still answer? The button for the menu does what it says, whatever he was about.
+                    if (a.size() > 2 && k % 3 == 0) {
+                        auto named = [&](const char* n) { return std::find_if(g.targets.begin(), g.targets.end(), [&](auto& t) { return t.name.starts_with(n); }); };
+                        for (int i = 0; i < 4 && (named("story:") != g.targets.end() || named("read:") != g.targets.end() || named("decide:") != g.targets.end() || named("over:") != g.targets.end()); ++i) {        // what is meant to lie over all
+                            const auto l = std::find_if(g.targets.begin(), g.targets.end(), [](auto& t) { return t.name == "decide:later" || t.name == "decide:yes" || t.name == "read:away" || t.name == "story:on"; });
+                            if (l != g.targets.end()) { const auto t = *l; move(t.x, t.y), run(0.05), press(1, true, 1), press(1, false, 1); } else tap("escape", SDL_KMOD_NONE, true), tap("escape", SDL_KMOD_NONE, false);
+                            run(0.3);
+                        }
+                        if (named("menu:") == g.targets.end() && named("decide:") == g.targets.end()) {
+                            const auto b = named("hud:menu");
+                            const bool shown = b != g.targets.end();
+                            if (shown) { const auto t = *b; move(t.x, t.y), run(0.05), press(1, true, 1), press(1, false, 1), run(0.3); }
+                            if (named("menu:") == g.targets.end()) {
+                                static int dead = 0;
+                                printf("%s after step %d:", shown ? "LOCKED" : "NO BAR", k);
+                                for (auto& t : g.targets) if (!t.name.starts_with("division:") && !t.name.starts_with("city:") && !t.name.starts_with("staff:") && !t.name.starts_with("foe:")) printf(" %s", t.name.c_str());
+                                puts("");
+                                if (++dead < 4) shot("dead" + std::to_string(dead));
+                                good_ = false;
+                            }
+                        }
+                        for (int i = 0; i < 3 && named("menu:") != g.targets.end(); ++i) tap("escape", SDL_KMOD_NONE, true), tap("escape", SDL_KMOD_NONE, false), run(0.1);
+                        std::vector<Game::Target> armies;
+                        for (auto& t : g.targets) if (t.name.starts_with("army:") && t.name != "army:strength" && t.name != "army:commanders" && t.name != "army:more") armies.push_back(t);
+                        if (!armies.empty() && dice(2)) { const auto t = armies[size_t(dice(int(armies.size())))]; move(t.x, t.y), run(0.05), press(1, true, 1), press(1, false, 1), run(0.2); }
+                        if (const auto f = named("brush:front"); f != g.targets.end() && dice(2)) {
+                            const auto t = *f;
+                            move(t.x, t.y), run(0.05), press(1, true, 1), press(1, false, 1), run(0.1);
+                            const float x0 = 330 + float(dice(600)), y0 = 100 + float(dice(520));
+                            move(x0, y0), run(0.05), press(1, true, 1);
+                            if (dice(3)) for (int i = 1; i <= 12; ++i) move(x0 + float(dice(60) - 30) * float(i) / 3, y0 + float(dice(60) - 30) * float(i) / 3), run(1 / 60.0);
+                            press(1, false, 1), run(0.1);
+                        }
+                    }
                     if (g.now() && g.minutes() > began && dice(4) == 0) tap("home", SDL_KMOD_NONE, true), tap("home", SDL_KMOD_NONE, false), run(1);       // not for ever at one battle
                 }
                 printf("wandered: %.1f days\n", (g.minutes() - began) / 1440);

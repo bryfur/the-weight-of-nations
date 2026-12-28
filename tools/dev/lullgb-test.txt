@@ -2,7 +2,7 @@
 # Britain 1939: its few divisions in France stand behind the line; they ask all the same, train, and nobody else's raids are laid before him.
 wait 1
 click @menu:New_war
-click @choose:GB
+click @list:GB
 click @choose:begin
 wait 1
 try @read:away

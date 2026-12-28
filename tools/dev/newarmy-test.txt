@@ -2,7 +2,7 @@
 # A new army asks for a man (docs/commanders.md): two corps of the 10th Army are made an army of their own; the plate on its card is red and has the man the General Staff proposes; he is appointed.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1
 try @read:away

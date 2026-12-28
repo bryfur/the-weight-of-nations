@@ -2,7 +2,7 @@
 # Something to build and something to wait for: as Germany after the war in Poland he begins a division, tanks and another division, puts one before the others, and lets the winter go by until they are there.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 3
 try @read:away

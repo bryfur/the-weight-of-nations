@@ -715,9 +715,9 @@ void Ui::division(Paint& p, float x, float y, float h, int i, const app::Game& g
 static float share(const Unit& u) { return float(u.men) / float(std::max(1, u.start)); }
 
 void Ui::warOverlay(Paint& p, app::Game& g) {
-    if (works_.open && !works_.siting.empty()) { g.pointed = -1; siteMap(p, g); return; }
+    if (works_.open && !works_.siting.empty()) { g.pointed = -1, modals(p, g); return; }       // a paper that comes meanwhile lies on top of the choice of a town
     seatTell(g);
-    if (seat_.open) { seatPage(p, g), modals(p, g); return; }        // the peace table: nothing else lies there while he sits at it
+    if (seat_.open) { pageSeen_ = true, seatPage(p, g), modals(p, g); return; }        // the peace table: nothing else lies there while he sits at it
     const int on = inside_ && !busy() && !hot(mx_, my_) ? counterAt(g, mx_, my_) : -1;         // hot(): the papers of the last frame are gone, so this looks at none
     g.pointed = on >= 0 ? g.counters[size_t(on)].key : -1;
     if (boxing_ && moved_) {
@@ -819,6 +819,7 @@ void Ui::warOverlay(Paint& p, app::Game& g) {
     modals(p, g);
 }
 void Ui::modals(Paint& p, app::Game& g) {
+    const size_t before = hots_.size();
     if (morning_) morningSheet(p, g);
     if (end_) endSheet(p, g);
     if (day_) daySheet(p, g);
@@ -826,7 +827,7 @@ void Ui::modals(Paint& p, app::Game& g) {
     if (pathsOpen_ || couldOpen_) governmentSheet(p, g);
     if (abroad_.ally) abroadSheet(p, g);
     if (person_.open) { personSheet(p, g); if (person_.open && !hint_.empty()) warTag(p, g); }           // what a line of it means, over the sheet and not under it
-    if (works_.open) worksSheet(p, g);
+    if (works_.open) works_.siting.empty() ? worksSheet(p, g) : siteMap(p, g);
     if (seaPage_) seaBooksSheet(p, g);
     if (airPage_) airBillSheet(p, g);
     if (lab_.open) labSheet(p, g);
@@ -835,6 +836,23 @@ void Ui::modals(Paint& p, app::Game& g) {
     if (!open_.empty()) paperSheet(p, g);
     if (attack_ > 0) attackSheet(p, g);
     storySheet(p, g);
+    pageSeen_ |= hots_.size() > before;
+}
+// A page that counts as open and is not drawn takes every click and key: nothing would work but the camera. It is put away, and the log says which it was.
+void Ui::unseen(app::Game& g) {
+    if (!modal() || std::exchange(pageSeen_, false)) { unseenFor_ = 0; return; }
+    if (++unseenFor_ < 20) return;
+    unseenFor_ = 0;
+    std::string which;
+    auto add = [&](bool on, const char* name) { if (on) which += (which.empty() ? "" : ", ") + std::string(name); };
+    add(menu_, "menu"), add(seat_.open, "peace table"), add(seaPage_, "navy"), add(airPage_, "air"), add(!stories_.empty() && stories_[0].open, "front page"), add(works_.open, "economy"), add(lab_.open, "research"), add(intel_.open, "intelligence");
+    add(tonight_, "readiness"), add(person_.open, "commanders"), add(couldOpen_, "decisions"), add(pathsOpen_, "paths"), add(abroad_.ally, "ally"), add(ordersOpen_, "headquarters"), add(day_, "day"), add(morning_, "morning"), add(end_, "account"), add(!open_.empty(), ("paper " + open_).c_str()), add(attack_ > 0, "declaration");
+    printf("An unseen page is put away: %s\n", which.c_str()), g.report("FAULT: open and not drawn: " + which);
+    if (menu_) return openMenu();
+    if (!stories_.empty() && stories_[0].open) storyClose(g, false);
+    if (seat_.open) seat_.aside = true, g.lands.clear();
+    seat_.open = seaPage_ = airPage_ = works_.open = lab_.open = intel_.open = tonight_ = couldOpen_ = pathsOpen_ = ordersOpen_ = day_ = morning_ = end_ = false;
+    works_.siting.clear(), person_ = {}, abroad_.ally = 0, attack_ = 0, open_.clear();       // a paper stays in the tray
 }
 
 // A long name as people say it, for a list that has no room: "Ardennes Detachment", "Dzerzhinsk Group". The whole one stands under the pointer and on the army's own paper.

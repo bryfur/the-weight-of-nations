@@ -799,7 +799,7 @@ void Ui::update(app::View& v, app::Game& g) {
         hint_.clear(), refusal_.clear();
     }
     if (!was && aloft_) g.pace.release();                       // what slowed the clock down there is no reason up here
-    holdPages(g), propose(g);
+    unseen(g), holdPages(g), propose(g);
     if (g.trace) audit(g);
     warUpdate(g), watchRun(g);
     if (refusedAt_ < 0) refusedAt_ = v.time;
@@ -1172,17 +1172,19 @@ void Ui::overlay(app::View& v, app::Game& g) {
     g.veiled = fronts() || !begun_ || menu_ || g.stage.on || seat_.open, g.hushed = (menu_ && menu_ != Starts) || seat_.open;
     if (menu_ != Starts && g.bordersOf >= 0) g.bordersOf = -1, g.lands.clear(), g.realms.clear();        // the map of the choice is put away
     if (!begun_ || fronts()) {                                  // the front page: only the map behind it
+        pageSeen_ = true;
         menu_ == Starts ? choosePage(p, g) : menuSheet(p, g), leaving(p);
         if (g.trace) publish(v, g);
         return;
     }
     if (menu_) {                                                // a war that is stopped: his papers are put away, the map stays
+        pageSeen_ = true;
         menuSheet(p, g), leaving(p);
         if (g.trace) publish(v, g);
         return;
     }
     if (g.war && open_.starts_with("opening:")) {              // the first page of a war: the land behind it, and nothing else yet
-        paperSheet(p, g), leaving(p);
+        paperSheet(p, g), leaving(p), pageSeen_ = true;
         if (g.trace) publish(v, g);
         return;
     }

@@ -2,7 +2,7 @@
 # Zoom from the campaign into Mokra, issue an order and return to the map.
 wait 1
 click @menu:New_war
-click @choose:DE
+click @list:DE
 click @choose:begin
 wait 1
 try @read:away
