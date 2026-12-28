@@ -84,7 +84,7 @@ void Labels::draw(Text& text, const Terrain& terrain, const Camera& cam, float w
     auto see = [&](const map::ball::Dir& u, float& sx, float& sy, float& facing) {         // on the ball, or on land bending to it; facing: 1 straight below, 0 at the horizon
         const double edge = bend.flat < 1 ? map::ball::kR / (map::ball::kR + std::max(ez, 1.0)) * (1 - bend.flat) - bend.flat : -1, k = map::ball::dot(u, bend.c);
         facing = bend.flat >= 1 ? 1 : float(std::clamp((k - edge) / (1 - edge) * 1.25, 0.0, 1.0));
-        if (facing <= 0.12f) return 0.0f;
+        if (facing <= 0.12f || (cam.dist < 20000 && k < 0.99988)) return 0.0f;      // from among the men the names of what lies beyond a hundred kilometres would hang in the sky
         const map::ball::Dir q = bend.place(u);
         const float p[3] = {float(q.x - bend.eye[0]), float(q.y - bend.eye[1]), float(q.z - bend.eye[2])};
         const float cx = m[0] * p[0] + m[4] * p[1] + m[8] * p[2], cy = m[1] * p[0] + m[5] * p[1] + m[9] * p[2], cw = m[3] * p[0] + m[7] * p[1] + m[11] * p[2];

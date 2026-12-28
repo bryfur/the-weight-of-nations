@@ -68,7 +68,8 @@ const char* specialDress(const std::string& name, const std::string& whose) {
     static const struct { const char *country, *part, *word; } known[] = {
         {"Italy", "Blackshirt", "blackshirt "}, {"Italy", "Bersaglieri", "bersaglieri "}, {"Italy", "Alpine", "alpine "}, {"France", "Alpine", "alpine "}, {"France", "ortress", "fortress "}, {"France", "Fortified", "fortress "},
         {"France", "African", "african "}, {"France", "Moroccan", "african "}, {"France", "Algerian", "african "}, {"France", "Tunisian", "african "}, {"France", "Senegalese", "african "}, {"France", "pahi", "african "},
-        {"Spain", "Moroccan", "moroccan "}, {"Spain", "Regulares", "moroccan "}, {"Spain", "Requet", "requete "}, {"Spain", "Navarr", "requete "}, {"Spain", "Civil Guard", "civil guard "}, {"Spain", "Assault Guard", "assault guard "}};
+        {"Spain", "Moroccan", "moroccan "}, {"Spain", "Regulares", "moroccan "}, {"Spain", "Requet", "requete "}, {"Spain", "Navarr", "requete "}, {"Spain", "Civil Guard", "civil guard "}, {"Spain", "Assault Guard", "assault guard "},
+        {"Japan", "naval landing", "navy "}, {"China", "North-western", "north "}, {"China", "provincial", "province "}, {"China", "guerrilla", "guerrilla "}, {"Communist China", "guerrilla", "guerrilla "}};
     for (auto& k : known) if (country == k.country && has(name, k.part)) return k.word;
     return "";
 }

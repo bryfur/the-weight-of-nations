@@ -9,11 +9,13 @@ from wardrobe import Wardrobe
 
 class Folk(Wardrobe):
     """The main table is made up of what most of them have."""
+    PAINT = Wardrobe.PAINT + 0.1                # its plain cloth is light: collars, coifs and shawls take their colour from the tint
+    FIELD = 0.55
     STUFFS = {**Wardrobe.STUFFS, 'kerchief': (448, 256), 'straw': (256, 160), 'tin': (64, 64), 'messtin': (64, 64), 'roll': (256, 192), 'spadecase': (64, 64), 'bayonet': (32, 64), 'hide': (64, 64), 'puttee': (64, 64), 'helmet': (384, 192), 'belt': (512, 48), 'hair': (384, 256)}
 
     def __init__(self, some, skins):
         t = lambda h: srgb(h) / 0.8
-        main = dict(coat=t('#5a5449'), collar=(t('#5a5449'), 'cloth'), legs=t('#504d48'), boots=('low', t('#3a2f27'), None), belt=None, leather=t('#4a3a2c'), canvas=t('#a09880'), tin=t('#6a6a62'), felt=t('#5a4c3c'), hat=('cap', t('#4c4a44')))
+        main = dict(coat=t('#c6c2b8'), collar=(t('#c6c2b8'), 'cloth'), legs=t('#504d48'), boots=('low', t('#3a2f27'), None), belt=None, leather=t('#4a3a2c'), canvas=t('#a09880'), tin=t('#6a6a62'), felt=t('#5a4c3c'), hat=('cap', t('#4c4a44')))
         super().__init__(some, main, own_skins=skins)
 
     def own(self):

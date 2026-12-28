@@ -152,6 +152,12 @@ static double worked() {
     return seconds(Clock::now() - Clock::time_point()) * 1000;
 #endif
 }
+static constexpr double kCloseView = 8;                         // metres: the nearest one may come to what one looks at, a man in full height
+// 0 from 120 m on, 1 beside a man: down there the eye sinks and looks at his breast instead of his boots.
+static double beside(const Camera& c) { return 1 - Camera::ease(std::log(12.0), std::log(120.0), std::log(std::max(c.dist, 1.0))); }
+static double lift(const Camera& c) { return Camera::kHigh < 6 ? 0 : 1.15 * beside(c); }
+// How far the eye stays above the ground under it.
+static double clear(const Camera& c) { return Camera::kHigh < 6 ? Camera::kHigh : std::min(Camera::kHigh, 1.0 + c.dist * 0.042) + c.dist * 0.05; }
 void App::render(float dt, bool text, bool begun) {
     auto t0 = Clock::now();
     double wait = 0;
@@ -160,9 +166,9 @@ void App::render(float dt, bool text, bool begun) {
     targets();
     const float w = float(gpu_.target.width), h = float(gpu_.target.height);
     double ex, ey, ez;
-    cam_.ground = terrain_.groundAt(cam_.x, cam_.y) * cam_.exaggeration();
+    cam_.ground = terrain_.groundAt(cam_.x, cam_.y) * cam_.exaggeration() + lift(cam_);
     cam_.eye(ex, ey, ez);
-    double floor = terrain_.groundAt(ex, ey) * cam_.exaggeration() + Camera::kHigh + (Camera::kHigh < 6 ? 0 : cam_.dist * 0.05);      // never inside a hill
+    double floor = terrain_.groundAt(ex, ey) * cam_.exaggeration() + clear(cam_);      // never inside a hill
     if (ez < floor) cam_.ground += floor - ez;
     if (const int day = game_.begins / 1440; day != skyFrom_) weather_->start(1, 14, day), skyFrom_ = day;     // a war of another start has been begun or opened
     if (auto w = game_.war && game_.war->sky ? game_.war->sky : std::shared_ptr<const map::Weather>(weather_); w != sky_) sky_ = std::move(w), game_.weather = sky_.get();
@@ -269,8 +275,8 @@ void App::corner(const app::View& v, float dt) {
     if (t) text_.add(16 * v.scale, v.h - 14 * v.scale, t, {13 * v.scale, 0xffe4efF4u, 0xb0201c18u});
 }
 
-static constexpr double kCloseView = 40.0;
 void App::zoom(double factor, double sx, double sy) {
+    if (goal_ < 200) factor = std::pow(factor, 0.55 + 0.45 * Camera::ease(std::log(10.0), std::log(200.0), std::log(std::max(goal_, 1.0))));      // among the men in smaller steps, down and up again
     goal_ = std::clamp(goal_ * factor, std::min(goal_, lowest(cam_.x, cam_.y, map::openCharts() > 1, kCloseView)), Camera::highest()), anchorX_ = sx, anchorY_ = sy, game_.look.wanted = false, ++game_.look.hands;
 }
 

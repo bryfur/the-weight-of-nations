@@ -505,6 +505,7 @@ public:
                 }
                 if (!g.now() || i >= g.drawn.size()) { printf("NOBODY %s\n", who.c_str()), good_ = false; continue; }
                 there_[0] = g.drawn[i].x, there_[1] = g.drawn[i].y, look(there_[0] + opt(4), there_[1] + opt(5), opt(1), opt(2), opt(3));
+                { double lon_, lat_; map::unproject(there_[0], there_[1], lon_, lat_), printf("%s stands at %.5f:%.5f\n", g.now()->companies[i].name.c_str(), lon_, lat_); }
             } else if (what == "zoom") zoom(std::atof(a.at(0).c_str()));
             else if (what == "wake") g.wakes = true;            // Asia's war on its squares, from the next hour on
             else if (what == "state") { if (g.now()) printf("state %d %016llx\n", g.now()->tick, (unsigned long long)g.now()->hash()); }       // of the battle: it must not depend on where one looks
