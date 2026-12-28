@@ -70,7 +70,7 @@ Orders without Shift replace the previous route immediately. If paused, press **
 see troops move. Pinned companies wait until they recover. **H** holds the
 current position and **L** returns control to the battalion. A single company
 moves to the point you choose. Groups spread out and infantry may take nearby
-cover. The wheel now brings the camera as close as 40 metres.
+cover. The wheel now brings the camera as close as 8 metres.
 
 A battalion's orders open when all of it is selected. Its start line, the end of that line and its objective can be dragged;
 times change with the buttons or the wheel. Nothing is sent until it is approved, and then it takes time to arrive.
