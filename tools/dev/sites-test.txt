@@ -41,8 +41,46 @@ click @site:pin:Leipzig
 click @site:choose
 expect raise site: Leipzig
 click @order:begin:raise
-expect begun: .* in Leipzig
-key Escape
-key F6
+expect begun: .*Infantry Division in Leipzig
+click @build:row:2
+expect show site: Leipzig
 wait 0.5
 shot sites-supply
+# Reopen the queue at its site. A second division should keep the same town.
+look 12.37:51.34 400000
+wait 0.5
+click @supply:train:Leipzig
+click @order:begin:raise
+expect begun: .*Infantry Division in Leipzig
+click @build:row:2
+expect show site: Leipzig
+wait 0.5
+click @supply:train:Leipzig
+key Escape
+look 11.58:48.14 400000
+wait 0.5
+click @supply:factory:Munich
+click @shop:2
+click @order:begin:floor
+expect begun: .* in Munich
+# Co-locate industry and training and exercise both independent markers.
+click @floor:town
+wait 0.5
+click @site:pin:Leipzig
+click @site:choose
+click @order:begin:floor
+expect begun: Gun factories.* in Leipzig
+key Escape
+key Escape
+look 12.37:51.34 400000
+wait 0.5
+shot shared-town
+click @supply:factory:Leipzig
+expect the page Production
+key Escape
+key Escape
+click @supply:train:Leipzig
+expect the page Recruitment
+click @raise:town
+click @site:town:Leipzig
+click @site:cancel

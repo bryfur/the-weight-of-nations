@@ -20,7 +20,6 @@ const char* const kShopId[kShops] = {"ammo", "guns", "tanks", "trucks", "planes"
 const char* const kShopName[kShops] = {"Shell factories", "Gun factories", "Tank factories", "Lorry factories", "Aircraft factories", "Shipyards", "Railway workshops", "Civilian factories"};
 namespace {
 constexpr int kAim[kShops] = {11, 1, 0, 4, 5, 7, 8, -1};        // of kGains (economy.cpp)
-enum Second { NoSheet, SteelSheet, FactorySheet };
 std::string part(double percent) { return percent <= 0 ? "none" : percent < 1 ? "under 1 %" : say("%d %%", int(std::lround(percent))); }
 // The steel there is to give out in a month, as the conference reckons it: in the first weeks of a war its books hold only what has been made so far.
 int64_t steelOf(const Economy& e, const Month& last) { return last.made[Steel] * e.data->get("rolled") / 1000 + e.stock(Steel) / 2; }

@@ -55,8 +55,17 @@ Choose a pin or a town from the list. The wheel zooms the map or scrolls the lis
 **Fit map** brings all sites back into view. Confirm the site to return to the draft,
 then select **Build** or **Raise** to commit resources. Escape cancels the site change.
 
-The list uses up to 24 eligible home towns behind the front. **F6** shows sites
-on the supply map. If a factory town falls, uncommitted construction stops and
+The list uses up to 24 eligible home towns behind the front. While the ministry
+is open, it remembers your factory and training choices separately, even if you
+change the type of factory or division.
+
+Click a queued factory or division to centre the supply map on its town.
+You can also open the supply map with **F6**. Hover over a marker for progress,
+or click it to open Production or Recruitment. The town is preselected if it is
+still eligible. Where both activities share a town, training appears on the left
+and industry on the right.
+
+If a factory town falls, uncommitted construction stops and
 installed capacity stays offline until friendly control returns. New divisions
 assemble near their training town or fall back to the capital if necessary.
 

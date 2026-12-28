@@ -5,6 +5,7 @@
 #include "campaign/campaign.hpp"
 #include "sound/cue.hpp"
 #include "words.hpp"
+#include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
 
@@ -15,7 +16,8 @@ void Ui::siteOpen(app::Game& g, const std::string& id) {
     auto& w = works_;
     if (w.towns.empty() || !w.orders.count(id)) return;
     if (w.siting.empty()) {
-        w.siting = id, w.site = w.orders.at(id).place, w.siteTop = 0;
+        w.siting = id, w.site = w.orders.at(id).place;
+        w.siteTop = int(std::find(w.towns.begin(), w.towns.end(), w.site) - w.towns.begin());
         w.backX = lookX_, w.backY = lookY_, w.backDist = lookDist_;
     }
     Spot lo = spot(g, w.site), hi = lo;
@@ -31,7 +33,9 @@ void Ui::siteOpen(app::Game& g, const std::string& id) {
 void Ui::siteClose(app::Game& g, bool accept) {
     auto& w = works_;
     if (accept && w.orders.count(w.siting) && std::find(w.towns.begin(), w.towns.end(), w.site) != w.towns.end()) {
-        w.orders.at(w.siting).place = w.site;
+        auto& order = w.orders.at(w.siting);
+        order.place = w.site;
+        (order.kind == Work::Raise ? w.trainingTown : w.factoryTown) = w.site;
         g.report(w.siting + " site: " + g.war->townAt(w.site));
     }
     w.siting.clear();
@@ -125,7 +129,7 @@ void Ui::siteMap(Paint& p, app::Game& g) {
     p.sign(x, foot + 44 * s, say("%d factory projects, %d units training", factories[size_t(chosen)], training[size_t(chosen)]), 13);
     p.sign(x, foot + 62 * s, train ? say("%d weeks until trained if supplied", eco.data->types[size_t(order.what)].weeks) : "Losing this town disrupts production.", 12, kFaint);
     button(p, {x, foot + 74 * s, x + 84 * s, foot + 100 * s}, "Cancel", 0, false, [this, &g] { siteClose(g, false); }, kInk, "site:cancel");
-    button(p, {x + 94 * s, foot + 74 * s, right, foot + 100 * s}, train ? "Train here" : "Build here", 0, false, [this, &g] { siteClose(g, true); }, kBlue, "site:choose");
+    button(p, {x + 94 * s, foot + 74 * s, right, foot + 100 * s}, "Use this town", 0, false, [this, &g] { siteClose(g, true); }, kBlue, "site:choose");
 }
 
 campaign::Country* Ui::booksOf(const app::Game& g) const { return g.war ? g.war->books(g.nation) : nullptr; }
@@ -184,7 +188,16 @@ float Ui::begunRows(Paint& p, app::Game& g, float x, float y, float e, float foo
         p.sign(x, y + 17 * s, fits(p, nation::title(d, w) + (town.empty() ? "" : " in " + town), 14, bar0 - x - 10 * s), 14, kBlue);
         p.t.box(bar0, y + 9 * s, bar1, y + 17 * s, alpha(kInk, 0.12f)), p.t.box(bar0, y + 9 * s, bar0 + (bar1 - bar0) * float(done) / 1000, y + 17 * s, kBlue);
         p.sign(nibs - 8 * s, y + 17 * s, day < 0 ? "not within a year" : nation::dayWords(day), 13.5f, late || day < 0 ? kRed : kInk, Right);
-        hots_.push_back({at, {}, {}, say("build:row:%d", n + 1)});
+        const bool located = (w.kind == Work::Floor || w.kind == Work::Raise) && size_t(w.place) < g.war->owner.size();
+        std::function<void()> locate;
+        if (located) locate = [this, &g, cell = w.place] {
+            works_.open = false;
+            const Spot t = spot(g, cell);
+            g.lookAt(t.x, t.y, 400e3);
+            if (!g.supplyShown) g.press.push_back(SDLK_F6);
+            g.report("show site: " + g.war->townAt(cell));
+        };
+        hots_.push_back({at, locate, {}, say("build:row:%d", n + 1)});
         if (near) {
             std::string how;
             if (w.kind == Work::Raise || w.kind == Work::Turn) {
@@ -197,6 +210,7 @@ float Ui::begunRows(Paint& p, app::Game& g, float x, float y, float e, float foo
             else how = w.made >= w.amount ? "The steel is there; the buildings are going up" : say("%d %% of its steel is there", int(w.made * 100 / std::max<int64_t>(1, w.amount)));
             if (w.kind == Work::Floor && !town.empty()) how = town + ". " + how;
             if (late) how += ". First planned for " + nation::dayWords(w.promised);
+            if (located) how += ". Click to show on map";
             const auto t = q.takes.find(w.id);
             tip(at, how, t == q.takes.end() ? Signs{} : costs(t->second), t != q.takes.end());
         }
@@ -221,13 +235,15 @@ float Ui::orderRow(Paint& p, app::Game& g, float x, float y, float e, const std:
     if (at == works_.orders.end() || at->second.kind != start.kind || at->second.what != start.what || (start.kind <= Work::Turn && at->second.amount != start.amount) || (start.kind == Work::Turn && at->second.formation != start.formation)) at = works_.orders.insert_or_assign(id, start).first;
     Work& w = at->second;
     if (w.kind == Work::Turn) w.number = start.number;
-    if ((w.kind == Work::Floor || w.kind == Work::Raise) && !works_.towns.empty()) {
-        const bool train = w.kind == Work::Raise;
-        if (std::find(works_.towns.begin(), works_.towns.end(), w.place) == works_.towns.end()) w.place = works_.towns.front();
-        const std::string label = (train ? "Train in " : "Build in ") + townOf(g, w) + (train ? say("   /   %d weeks", d.types[size_t(w.what)].weeks) : "");
+    const bool train = w.kind == Work::Raise;
+    const int preferred = train ? works_.trainingTown : w.kind == Work::Floor ? works_.factoryTown : -1;
+    const bool unavailable = preferred >= 0 && std::find(works_.towns.begin(), works_.towns.end(), preferred) == works_.towns.end();
+    if ((w.kind == Work::Floor || train) && (!works_.towns.empty() || unavailable)) {
+        if (preferred >= 0 && !unavailable) w.place = preferred;
+        const std::string label = unavailable ? g.war->townAt(preferred) + " unavailable" : (train ? "Train in " : "Build in ") + townOf(g, w) + (train ? say("   /   %d weeks", d.types[size_t(w.what)].weeks) : "");
         const float width = e - x - 108 * s;
-        p.sign(x, y + 16 * s, fits(p, label, 14, width), 14, kBlue);
-        button(p, {e - 104 * s, y, e, y + 23 * s}, "Choose on map", 0, false, [this, &g, id] { siteOpen(g, id); }, kBlue, train ? "raise:town" : "floor:town");
+        p.sign(x, y + 16 * s, fits(p, label, 14, width), 14, unavailable ? kRed : kBlue);
+        if (!works_.towns.empty()) button(p, {e - 104 * s, y, e, y + 23 * s}, "Choose on map", 0, false, [this, &g, id] { siteOpen(g, id); }, kBlue, train ? "raise:town" : "floor:town");
         y += 28 * s;
     }
     if (w.kind == Work::Raise || (w.kind == Work::Turn && w.number <= 0)) w.number = g.war->number(g.nation, w);
@@ -242,8 +258,8 @@ float Ui::orderRow(Paint& p, app::Game& g, float x, float y, float e, const std:
         auto by = [this, id](int64_t much) { return [this, id, much] { auto& v = works_.orders[id]; v.amount = std::max<int64_t>(std::llabs(much), v.amount + much), sound::play(sound::Cue::Pencil); }; };
         nib(p, {after, y + 1 * s, after + 18 * s, y + 21 * s}, 2, w.amount > step ? std::function<void()>(by(-step)) : nullptr, "order:less:" + id, "Fewer"), nib(p, {after + 18 * s, y + 1 * s, after + 36 * s, y + 21 * s}, 3, by(step), "order:more:" + id, "More");
     }
-    const Trial* t = full ? nullptr : &trial("order:" + id + say(":%d:%d:%lld:%d", w.kind, w.what, (long long)w.amount, w.formation), [w](nation::Economy& c) { if (w.kind == Work::Turn) c.recast(w.formation); return c.start(w); });
-    button(p, {e - 70 * s, y + 2 * s, e, y + 24 * s}, word.c_str(), 0, false, full ? std::function<void()>() : [this, id, &g, k, day = t->known ? t->day : -1, known = t->known] {
+    const Trial* t = full || unavailable ? nullptr : &trial("order:" + id + say(":%d:%d:%lld:%d", w.kind, w.what, (long long)w.amount, w.formation), [w](nation::Economy& c) { if (w.kind == Work::Turn) c.recast(w.formation); return c.start(w); });
+    button(p, {e - 70 * s, y + 2 * s, e, y + 24 * s}, word.c_str(), 0, false, !t ? std::function<void()>() : [this, id, &g, k, day = t->known ? t->day : -1, known = t->known] {
         const Work mine = works_.orders[id];
         if (const int n = g.war->build(g.nation, mine); n >= 0) {
             if (known) k->economy.promise(n, day);
@@ -255,7 +271,8 @@ float Ui::orderRow(Paint& p, app::Game& g, float x, float y, float e, const std:
     }, kRed, "order:begin:" + id);
     std::string line;
     Signs all;
-    if (full) line = "Five things at a time: stop one to begin another";
+    if (unavailable) line = works_.towns.empty() ? "No eligible towns" : "Choose another town on the map";
+    else if (full) line = "Five things at a time: stop one to begin another";
     else if (!t->known) line = "...";
     else if (t->day < 0) line = "Not within a year";
     else {
@@ -264,7 +281,7 @@ float Ui::orderRow(Paint& p, app::Game& g, float x, float y, float e, const std:
         if (!same && w.kind == Work::Pieces && t->alone < 0) all.push_back({"not within a year without it", "", "", true});
     }
     if (t && t->known) for (auto& c : costs(t->takes)) all.push_back(c);
-    p.sign(x, y + 34 * s, fits(p, line, 14, e - 76 * s - x), 14, full ? kRed : kInk);
+    p.sign(x, y + 34 * s, fits(p, line, 14, e - 76 * s - x), 14, full || unavailable ? kRed : kInk);
     float yy = y + 42 * s;
     if (!all.empty()) yy += signs(p, all, x, yy, e - x, true, 0, 0, nullptr) + 3 * s;
     else if (t && t->known) p.sign(x, yy + 9 * s, "Nothing else gets less because of it", 12, kFaint), yy += 14 * s;

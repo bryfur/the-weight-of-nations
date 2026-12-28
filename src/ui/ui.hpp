@@ -585,6 +585,7 @@ private:
         std::vector<int> towns;
         std::string siting; // draft order being placed on the campaign map
         int site = -1, siteTop = 0;
+        int factoryTown = -1, trainingTown = -1; // separate preferences while the ministry stays open
         double backX = 0, backY = 0, backDist = 0;
         int group = 6, kind = -1, shop = 2, top = 0;            // what is looked at on a page: a sort, a kind of division, a shop
         std::map<int, int> model;                               // [group]: the design

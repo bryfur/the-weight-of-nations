@@ -12,7 +12,6 @@
 namespace ui {
 using namespace nation;
 namespace {
-constexpr int kOwn = 1000;                                      // works_.kind: from here on his own, by their place in Campaign::designs
 struct ArmWords { const char *name, *one, *many; int step; };
 const ArmWords kArms_[design::kArms] = {{"Infantry", "battalion", "battalions", 1}, {"Motorised infantry", "battalion", "battalions", 1}, {"Tanks", "battalion", "battalions", 1}, {"Field guns", "battery", "batteries", 1}, {"Heavy guns", "battery", "batteries", 1},
     {"Anti-tank guns", "company", "companies", 1}, {"Anti-aircraft guns", "company", "companies", 1}, {"Engineers", "company", "companies", 1}, {"Reconnaissance", "squadron", "squadrons", 1}};

@@ -4,6 +4,8 @@
 #include "ui.hpp"
 
 namespace ui {
+enum Second { NoSheet, SteelSheet, FactorySheet };
+constexpr int kOwn = 1000; // custom designs in the recruitment list
 using Signs = std::vector<app::Paper::Sign>;
 std::string about(int64_t n);                                   // as a staff would say it: 8,300; 41,000
 std::string millions(int64_t n);                                // the same, from a million on "4.5 million"

@@ -1,6 +1,6 @@
 // The war above the battles: the same table with other papers. Which armies there are and what they are about, the war
 // diary with what matters at the height one looks from, the books of losses, the report every morning, and the end.
-#include "ui.hpp"
+#include "economy.hpp"
 #include "debrief.hpp"
 #include "states/phrase.hpp"
 #include <array>
@@ -20,7 +20,7 @@ std::string thousands(int64_t n) {
     for (int i = int(s.size()) - 3; i > 0; i -= 3) s.insert(size_t(i), ",");
     return s;
 }
-static std::string about(int64_t n) { return n < 100 ? "few" : "about " + thousands(n < 5000 ? (n + 50) / 100 * 100 : (n + 500) / 1000 * 1000); }       // of the enemy, one never knows it to the man
+static std::string estimatedMen(int64_t n) { return n < 100 ? "few" : "about " + thousands(n < 5000 ? (n + 50) / 100 * 100 : (n + 500) / 1000 * 1000); }       // of the enemy, one never knows it to the man
 static bool starts(const std::string& s, const std::string& w) { return s.compare(0, w.size(), w) == 0; }
 
 static std::string bare(std::string s) { if (size_t i = s.find(" ("); i != std::string::npos && s.back() == ')') s.resize(i); return s; }        // the sign shows the wheels
@@ -729,23 +729,46 @@ void Ui::warOverlay(Paint& p, app::Game& g) {
     }
     // Sites are grouped by town. Keep the counter and its orders accessible underneath.
     if (g.supplyShown && !modal() && p.v.camera.dist <= 2.5e6) if (const auto* k = booksOf(g)) {
-        std::map<int, std::vector<const nation::Work*>> sites;
+        using nation::Work;
+        // Keep both controls available when the same town builds and trains.
+        std::map<std::pair<int, bool>, std::vector<const Work*>> sites;
         for (const auto& job : k->economy.works()) if (size_t(job.place) < g.war->owner.size() &&
-            (job.kind == nation::Work::Floor || (job.kind == nation::Work::Raise && job.done < 0)))
-            sites[job.place].push_back(&job);
-        for (const auto& [cell, jobs] : sites) {
+            (job.kind == Work::Floor || (job.kind == Work::Raise && job.done < 0)))
+            sites[{job.place, job.kind == Work::Raise}].push_back(&job);
+        for (const auto& [key, jobs] : sites) {
+            const auto [cell, train] = key;
             const Pixel a = p.at(spot(g, cell));
             if (!a.ok) continue;
-            const float x = a.x + 17 * p.s, y = a.y - 17 * p.s;
+            const float x = a.x + (train ? -19 : 19) * p.s, y = a.y - 19 * p.s;
+            const Rect hit{x - 12 * p.s, y - 12 * p.s, x + 12 * p.s, y + 12 * p.s};
             const bool held = g.war->friends(g.nation, g.war->owner[size_t(cell)]);
+            const bool active = over(hit);
             const auto ink = held ? kBlue : kRed;
-            p.t.disc(x, y, 11 * p.s, kPaper, ink);
-            const bool factory = std::any_of(jobs.begin(), jobs.end(), [](auto job) { return job->kind == nation::Work::Floor; });
-            glyph(p, x, y, factory ? Sign::Works : Sign::Recruit, ink, kPaper);
-            if (std::hypot(mx_ - x, my_ - y) <= 12 * p.s) {
-                hint_ = g.war->townAt(cell) + (held ? "  /  " : " (lost)  /  ") + nation::title(*k->economy.data, *jobs.front());
+            p.t.disc(x, y, 11 * p.s, active ? ink : kPaper, ink);
+            glyph(p, x, y, train ? Sign::Recruit : Sign::Works, active ? kPaper : ink, active ? ink : kPaper);
+            const auto current = std::find_if(jobs.begin(), jobs.end(), [](const Work* w) { return w->done < 0; });
+            const Work& job = current == jobs.end() ? *jobs.front() : **current;
+            const auto town = g.war->townAt(cell);
+            if (active) {
+                hint_ = town + (held ? "  /  " : " (lost)  /  ") + nation::title(*k->economy.data, job);
+                hint_ += job.done < 0 ? say("  %d%%", nation::share(k->economy, job) / 10) : held ? "  built" : "  offline";
                 if (jobs.size() > 1) hint_ += say(" and %zu more", jobs.size() - 1);
+                hint_ += train ? "  /  Open Recruitment" : "  /  Open Production";
             }
+            if (tool_ != Tool::None || drawing_ || !open_.empty()) continue;
+            hots_.push_back({hit, [this, &g, cell, train, what = job.what, pattern = job.amount] {
+                worksOpen(g, train ? Recruitment : Production);
+                if (!works_.open) return;
+                if (train) {
+                    works_.kind = what;
+                    if (pattern > 0) for (size_t i = 0; i < g.war->designs.size(); ++i)
+                        if (g.war->designs[i].nation == g.nation && g.war->patternOf(int(i)) + 1 == pattern) works_.kind = kOwn + int(i);
+                } else {
+                    works_.sheet = FactorySheet;
+                    works_.shop = what;
+                }
+                (train ? works_.trainingTown : works_.factoryTown) = cell;
+            }, {}, std::string(train ? "supply:train:" : "supply:factory:") + town});
         }
     }
     landsTell(g);
@@ -1398,7 +1421,7 @@ void Ui::morningSheet(Paint& p, app::Game& g) {
     p.sign(mid, y, "Losses", 14, kRed), p.sign(e - 86 * s, y, "last day", 12, kFaint, Right), p.sign(e, y, "total", 12, kFaint, Right), y += 6 * s;
     auto row = [&](const std::string& name, int64_t day, int64_t all, bool sure) {
         p.t.box(mid, y, e, y + l, kRule), y += 16 * s;
-        p.sign(mid, y, name, 13), p.type(e - 86 * s, y, sure ? thousands(day) : about(day), 12.5f, kInk, Right), p.type(e, y, sure ? thousands(all) : about(all), 12.5f, kInk, Right), y += 7 * s;
+        p.sign(mid, y, name, 13), p.type(e - 86 * s, y, sure ? thousands(day) : estimatedMen(day), 12.5f, kInk, Right), p.type(e, y, sure ? thousands(all) : estimatedMen(all), 12.5f, kInk, Right), y += 7 * s;
     };
     const Nation &a = now.nations[g.nation], &b = before->nations[g.nation];
     row("Our men", a.dead + a.prisoners - b.dead - b.prisoners, a.dead + a.prisoners, true);
@@ -1443,7 +1466,7 @@ void Ui::warTag(Paint& p, app::Game& g) {
         else {
             a = capital(g.war->place(previewCell_)), b = "sets off in " + hours(preview_.arrives) + ", " + (preview_.odds > 0 ? hours(std::max(1, preview_.contact)) + " to the enemy" : hours(preview_.march) + " on the road");
             if (preview_.odds > 0) b += ", " + odds(preview_.odds);
-            if (preview_.foe > 0) b += ", " + about(preview_.foe) + " men there" + (preview_.works ? " in fortifications" : ""); else if (preview_.works) b += ", fortified";
+            if (preview_.foe > 0) b += ", " + estimatedMen(preview_.foe) + " men there" + (preview_.works ? " in fortifications" : ""); else if (preview_.works) b += ", fortified";
             // Rough: reckoned by the rules above the battles, and a battle of companies costs more. So no figure.
             if (preview_.lose > 0 && preview_.odds > 0) { const float part = float(preview_.lose) / float(std::max(1, g.war->units[size_t(previewUnit_)].men)); b += part < 0.01f ? ", few losses" : part < 0.04f ? ", heavy losses" : ", very heavy losses"; }
             if (preview_.lack != Reason::None) b += ", " + std::string(campaign::words(preview_.lack));
