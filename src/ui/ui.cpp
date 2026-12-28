@@ -273,7 +273,7 @@ void Ui::routeOrder(app::Game& g, Order o, Spot at) {
     }
     int failed = 0, accepted = 0;
     Errand replaced;
-    for (const auto& slot : formation(*b, who, at.x - g.scene.x, at.y - g.scene.y)) {
+    for (const auto& slot : formation(*b, who, at.x - g.scene.x, at.y - g.scene.y, true)) {
         const auto& c = b->companies[size_t(slot.company)];
         const auto kind = types[c.type].branch == Branch::Artillery ? Order::Move : o;
         if (!b->enqueue(slot.company, kind, int32_t(slot.x), int32_t(slot.y))) { ++failed; continue; }

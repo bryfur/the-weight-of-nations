@@ -467,7 +467,16 @@ void Ui::groupSheet(Paint& p, app::Game& g) {
         p.sign(x + 25 * s, y + 1.5f * s, name, 13);
         const bool bad = c.state != State::Ready;
         if (b.companies[size_t(i)].held) p.t.frame(x + 103 * s, y - 6 * s, x + 110 * s, y + 1 * s, 1.2f * s, kBlue);
-        p.type(x + 184 * s, y + 1.5f * s, state(c), 12, bad ? kRed : kInk, Right);
+        const auto& live = b.companies[size_t(i)];
+        std::string status = state(c);
+        if (live.held && live.state == State::Ready && !live.fired && live.told.at < 0) {
+            if (!live.path.empty()) {
+                const auto m = std::hypot(live.goalX - live.x, live.goalY - live.y) / 10;
+                status = m < 1000 ? say("%.0f m", m) : say("%.1f km", m / 1000);
+            } else status = live.order == Order::Hold ? "holding" : "in place";
+        }
+        p.type(x + 184 * s, y + 1.5f * s, status, 12, bad ? kRed : live.held ? kBlue : kInk, Right);
+        if (over(row)) hint_ = words_.doing(g, live.held ? live : c);
         p.gauge({r - 62 * s, y - 7 * s, r, y + 1 * s}, strength(c), strength(c) < 0.55f ? kRed : kWell);
         hots_.push_back({row, [this, &g, i] { select(g, {i}, false); }, {}, "company:" + c.name});
         y += 20 * s;

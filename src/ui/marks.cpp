@@ -2,6 +2,7 @@
 #include "formation.hpp"
 #include "ui.hpp"
 #include <set>
+#include <SDL3/SDL.h>
 
 namespace ui {
 using namespace sim;
@@ -355,16 +356,51 @@ void Ui::drawSelection(Paint& p, app::Game& g) {
                 p.stroke({p.at({l, v}), p.at({r, v})}, 1.5f * s, 1.5f * s, border);
         }
     }
-    // Where they would go, while an order waits for its place.
-    if ((tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance) && inside_ && !hot(mx_, my_)) {
+    // Preview the next straight-line leg. Pathfinding runs only on commit.
+    const bool append = mod_ & SDL_KMOD_SHIFT;
+    const bool armed = tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance;
+    if ((armed || (append && tool_ == Tool::None)) && inside_ && !boxing_ && !rightDown_ &&
+        !modal() && !hot(mx_, my_) && !g.selected.empty()) {
         Spot to;
-        auto who = able(g);
-        if (!who.empty() && who.size() <= 40 && p.v.pick(mx_, my_, to.x, to.y) &&
-            to.x >= e.x && to.y >= e.y && to.x < e.x + e.w && to.y < e.y + e.h)
-            for (auto& k : formation(*g.now(), who, to.x - g.scene.x, to.y - g.scene.y)) {
-                Pixel q = p.at({g.scene.x + k.x, g.scene.y + k.y});
-                if (q.ok) p.unit(q.x, q.y, 15 * s, types[g.now()->companies[size_t(k.company)].type].branch, tool_ == Tool::Attack ? kRed : kBlue, alpha(kPaper, 0.6f));
+        const auto who = able(g);
+        if (!who.empty() && who.size() <= 40 && p.v.pick(mx_, my_, to.x, to.y)) {
+            const auto under = unitsAt(p.v, g, mx_, my_);
+            const bool target = (tool_ == Tool::None || tool_ == Tool::Attack) && !under.empty() &&
+                g.now()->companies[size_t(under.front())].side != g.player;
+            if (target) to = where(g, under.front());
+            const bool attack = target || tool_ == Tool::Attack || (tool_ == Tool::None && (mod_ & SDL_KMOD_CTRL));
+            const bool outside = to.x < e.x || to.y < e.y || to.x >= e.x + e.w || to.y >= e.y + e.h;
+            int full = 0;
+            double distance = 0;
+            bool gunsOnly = true;
+            if (!outside && !(target && !append)) {
+                for (const auto& k : formation(*g.now(), who, to.x - g.scene.x, to.y - g.scene.y, append)) {
+                    const auto& c = g.now()->companies[size_t(k.company)];
+                    if (append && c.route.size() >= Company::kQueue) { ++full; continue; }
+                    const bool gun = types[c.type].branch == Branch::Artillery;
+                    gunsOnly &= gun;
+                    const auto ink = gun ? kBlue : attack ? kRed : tool_ == Tool::Advance ? kWell : kBlue;
+                    const auto start = routeStart(*g.now(), k.company, append);
+                    distance = std::max(distance, std::hypot(k.x - start.x, k.y - start.y));
+                    const Pixel q = p.at({g.scene.x + k.x, g.scene.y + k.y});
+                    if (who.size() <= 6)
+                        p.stroke({p.at({g.scene.x + start.x, g.scene.y + start.y}), q}, 1.5f * s, 1.5f * s,
+                                 {alpha(ink, 0.8f), kHalo, s, 6 * s, false});
+                    if (q.ok) p.unit(q.x, q.y, 15 * s, types[c.type].branch, ink, alpha(kPaper, 0.7f));
+                }
             }
+            std::string tip;
+            if (outside) tip = "Outside battlefield";
+            else if (full) tip = say("%d queue full / Backspace to undo", full);
+            else if (target && !append) tip = "Attack enemy";
+            else {
+                tip = append ? "Shift + right-click / " : "";
+                tip += gunsOnly ? "Move" : attack ? "Attack" : tool_ == Tool::Advance ? "Attack move" : "Move";
+                tip += distance < 1000 ? say(" %.0f m", distance) : say(" %.1f km", distance / 1000);
+            }
+            const float x = std::clamp(mx_, 125 * s, std::max(125 * s, p.v.w - 125 * s));
+            label(p, {{x, my_ - 24 * s, my_ > 45 * s}, {x, my_ + 34 * s, true}}, tip, outside || full || (attack && !gunsOnly) ? kRed : kInk, true);
+        }
     }
     if (boxing_ && moved_) {
         float x0 = std::min(mx_, pressX_), y0 = std::min(my_, pressY_), x1 = std::max(mx_, pressX_), y1 = std::max(my_, pressY_);

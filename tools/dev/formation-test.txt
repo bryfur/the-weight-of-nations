@@ -1,0 +1,22 @@
+# Mokra, paused. Plot a turn while the battalion is still at its starting position.
+wait 2
+click @row:II./Panzer_36
+look 5./Pz_36 5000
+wait 1
+click 775 305 3
+expect order 5./Pz 36: move
+expect order 6./Pz 36: move
+note march [0-9]+ m to go
+shot group-orders
+keydown shift
+mousemove 740 190
+wait 0.3
+note turn Shift . right-click / Move [0-9.]+ km
+shot group-turn
+click 740 190 3
+keyup shift
+expect route: 5./Pz 36
+expect route: 6./Pz 36
+expect route: 7./Pz 36
+expect route: 8./Pz 36
+shot group-march

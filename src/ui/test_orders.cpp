@@ -203,6 +203,13 @@ int main() {
         check(front > second && second > guns, "rifles in front, machine guns behind them, the battery last");
         check(near > 200, "nobody on top of another");
         check((s[0].y < s[1].y) == (b.companies[size_t(s[0].company)].y < b.companies[size_t(s[1].company)].y), "nobody crosses over");
+        for (int i : {0, 4}) {
+            auto& c = b.companies[size_t(i)];
+            c.held = true;
+            c.route.push_back({Order::Move, 7000, 3000});
+        }
+        auto turn = ui::formation(b, {0, 4}, 7000, 6000, true);
+        check(turn[1].company == 4 && turn[1].x == 7000 && turn[1].y == 4800, "guns trail a queued turn from the last waypoint");
         auto one = ui::formation(b, {2}, 1234, 5678);
         check(one.size() == 1 && one[0].x == 1234 && one[0].y == 5678, "one company goes exactly where it is sent");
     }

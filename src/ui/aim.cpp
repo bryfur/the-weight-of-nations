@@ -189,14 +189,23 @@ void Ui::errands(app::Game& g) {
             if (d.who.empty()) { d.over = true; d.told = -1; continue; }
         }
         std::vector<int> left;
-        int men = 0, machines = 0, near = INT_MAX, moving = 0;
+        int men = 0, machines = 0, near = INT_MAX, moving = 0, pinned = 0;
+        double remaining = 0;
         for (int i : d.who) if (size_t(i) < b.companies.size()) {
             const Company& c = b.companies[size_t(i)];
             men += c.gone() ? 0 : c.men, machines += c.gone() ? 0 : c.vehiclesRunning();
             if (c.gone() || c.state == State::Routed) continue;
             // The last rendered position can predate an order given while paused.
             const auto& order = g.now()->companies[size_t(i)];
-            left.push_back(i), moving += order.moving || order.told.at >= 0 || !order.path.empty();
+            if (d.kind == Errand::Go && (order.state == State::Withdrawing || order.state == State::Routed || order.gone())) continue;
+            left.push_back(i);
+            if (order.told.at >= 0 || !order.path.empty()) {
+                ++moving;
+                pinned += order.state == State::Stalled;
+                const double x = order.told.at >= 0 ? order.told.x : order.goalX / 10.;
+                const double y = order.told.at >= 0 ? order.told.y : order.goalY / 10.;
+                remaining = std::max(remaining, std::hypot(x - order.x / 10., y - order.y / 10.));
+            } else if (d.kind != Errand::Go && order.moving) ++moving;
             near = std::min(near, int(std::hypot(c.x / 10.0 + g.scene.x - d.at.x, c.y / 10.0 + g.scene.y - d.at.y)));
         }
         const std::string price = d.machines - machines > 0 ? say(", %d of our tanks out", d.machines - machines) : d.men - men > 4 ? say(", %d men lost", d.men - men) : "";
@@ -216,9 +225,12 @@ void Ui::errands(app::Game& g) {
         }
         if (left.empty()) { end("beaten off", 2, d.kind == Errand::Strike ? "Your attack is beaten off: " + names(g, d.who) + (d.who.size() == 1 ? " has" : " have") + " broken" : ""); continue; }
         if (d.kind == Errand::Go) {
-            if (!moving) end("in place", 1, "");
-            else if (std::all_of(left.begin(), left.end(), [&](int i) { return b.companies[size_t(i)].state == State::Stalled; })) d.says = "pinned";
-            else d.says = near > 150 ? far_(near) + " to go" : "approaching";
+            const int arrived = int(left.size()) - moving;
+            if (!moving && left.size() < d.who.size()) end(say("%d/%zu in place", arrived, d.who.size()), 2, "");
+            else if (!moving) end("in place", 1, "");
+            else if (pinned) d.says = pinned == moving ? "pinned" : say("%d pinned", pinned);
+            else if (arrived) d.says = say("%d/%zu in place", arrived, d.who.size());
+            else d.says = far_(remaining) + " to go";
             continue;
         }
         if (d.foe < 0 || size_t(d.foe) >= b.companies.size()) { d.over = true; continue; }

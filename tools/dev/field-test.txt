@@ -22,12 +22,17 @@ wait 0.1
 click @field:advance
 mousemove 740 340
 wait 0.2
+note sight Attack move [0-9]+ m
 shot field-sight
 click 740 340
 expect order 5./Pz 36: attack move
 keydown shift
 click 805 320 3
 expect route: 5./Pz 36 \+1
+mousemove 845 275
+wait 0.2
+note next Shift . right-click / Move [0-9]+ m
+shot field-next
 click 845 275 3
 expect route: 5./Pz 36 \+2
 keyup shift

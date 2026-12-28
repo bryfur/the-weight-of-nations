@@ -15,12 +15,24 @@ inline int line(const sim::Company& c) {
     default: return 0;
     }
 }
+// A turn in a queued march starts at the previous destination, even while paused.
+inline Slot routeStart(const sim::Battle& b, int i, bool append) {
+    const auto& c = b.companies[size_t(i)];
+    if (append && c.held) {
+        if (!c.route.empty()) return {i, double(c.route.back().x), double(c.route.back().y)};
+        if (c.told.at >= 0) return {i, double(c.told.x), double(c.told.y)};
+        if (!c.path.empty()) return {i, c.goalX / 10., c.goalY / 10.};
+    }
+    return {i, c.x / 10., c.y / 10.};
+}
+
 // The spacings are invented: a company holds about 240 m of front.
-inline std::vector<Slot> formation(const sim::Battle& b, const std::vector<int>& who, double gx, double gy) {
+inline std::vector<Slot> formation(const sim::Battle& b, const std::vector<int>& who, double gx, double gy, bool append = false) {
+    if (who.empty()) return {};
     std::vector<Slot> out;
     if (who.size() == 1) return {{who[0], gx, gy}};
     double cx = 0, cy = 0, fx = 0, fy = 0;
-    for (int i : who) { auto& c = b.companies[size_t(i)]; cx += c.x / 10.0, cy += c.y / 10.0, fx += c.faceX, fy += c.faceY; }
+    for (int i : who) { auto& c = b.companies[size_t(i)]; auto start = routeStart(b, i, append); cx += start.x, cy += start.y, fx += c.faceX, fy += c.faceY; }
     cx /= double(who.size()), cy /= double(who.size());
     double dx = gx - cx, dy = gy - cy, l = std::hypot(dx, dy);
     if (l < 150) dx = fx, dy = fy, l = std::hypot(fx, fy);       // hardly moving: keep the front they have
@@ -34,8 +46,8 @@ inline std::vector<Slot> formation(const sim::Battle& b, const std::vector<int>&
         if (k == 2) back = std::max(back, 1200.0);              // guns fire over the others
         const size_t wide = in.size() <= 4 ? in.size() : size_t(std::ceil(std::sqrt(double(in.size()) * 2)));
         // Nearest to the goal go in the front row; within a row, order by side.
-        auto ahead = [&](int i) { auto& c = b.companies[size_t(i)]; return c.x / 10.0 * dx + c.y / 10.0 * dy; };
-        auto right = [&](int i) { auto& c = b.companies[size_t(i)]; return c.x / 10.0 * dy - c.y / 10.0 * dx; };
+        auto ahead = [&](int i) { auto c = routeStart(b, i, append); return c.x * dx + c.y * dy; };
+        auto right = [&](int i) { auto c = routeStart(b, i, append); return c.x * dy - c.y * dx; };
         std::stable_sort(in.begin(), in.end(), [&](int p, int q) { return ahead(p) > ahead(q); });
         for (size_t r = 0; r * wide < in.size(); ++r) {
             size_t n = std::min(wide, in.size() - r * wide);
