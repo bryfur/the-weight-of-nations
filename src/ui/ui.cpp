@@ -926,7 +926,7 @@ bool Ui::key(int code, int k, app::View& v, app::Game& g) {
     if (intel_.open) return intelKey(k, g);
     if (k == SDLK_F9 && g.front && g.war && !modal() && begun_) { intelOpen(g); return true; }
     if (k == SDLK_Y && !(mod & (SDL_KMOD_CTRL | SDL_KMOD_SHIFT)) && g.war && !modal() && labFree(g) >= 0) { labOpen(g); return true; }
-    if (works_.open && !seaPage_ && worksKey(k)) return true;
+    if (works_.open && !seaPage_ && worksKey(k, g)) return true;
     if (k == SDLK_F7 && g.front && g.war && begun_ && (!modal() || works_.open)) { worksOpen(g, Trade); return true; }
     if (seaPage_ && seaTab_ == 4 && yardKey(k)) return true;
     if ((seaPage_ || airPage_) && (k == SDLK_RETURN || k == SDLK_ESCAPE)) { seaPage_ = airPage_ = false, sound::play(sound::Cue::Slide); return true; }

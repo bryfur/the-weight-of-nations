@@ -10,13 +10,130 @@
 
 namespace ui {
 using nation::Work;
+// Keep the order in pencil until the player returns to the ministry and signs it.
+void Ui::siteOpen(app::Game& g, const std::string& id) {
+    auto& w = works_;
+    if (w.towns.empty() || !w.orders.count(id)) return;
+    if (w.siting.empty()) {
+        w.siting = id, w.site = w.orders.at(id).place, w.siteTop = 0;
+        w.backX = lookX_, w.backY = lookY_, w.backDist = lookDist_;
+    }
+    Spot lo = spot(g, w.site), hi = lo;
+    for (int cell : w.towns) {
+        const Spot t = spot(g, cell);
+        lo.x = std::min(lo.x, t.x), lo.y = std::min(lo.y, t.y);
+        hi.x = std::max(hi.x, t.x), hi.y = std::max(hi.y, t.y);
+    }
+    const double dist = std::max({360e3, (hi.x - lo.x) * 1.25, (hi.y - lo.y) * 1.6});
+    g.lookAt((lo.x + hi.x) / 2 - dist * 0.19, (lo.y + hi.y) / 2, dist);
+    sound::play(sound::Cue::Slide);
+}
+void Ui::siteClose(app::Game& g, bool accept) {
+    auto& w = works_;
+    if (accept && w.orders.count(w.siting) && std::find(w.towns.begin(), w.towns.end(), w.site) != w.towns.end()) {
+        w.orders.at(w.siting).place = w.site;
+        g.report(w.siting + " site: " + g.war->townAt(w.site));
+    }
+    w.siting.clear();
+    g.lookAt(w.backX, w.backY, w.backDist);
+    sound::play(sound::Cue::Pencil);
+}
+void Ui::siteMap(Paint& p, app::Game& g) {
+    auto& w = works_;
+    const auto& order = w.orders.at(w.siting);
+    const auto& c = *g.war;
+    const auto& eco = booksOf(g)->economy;
+    const bool train = order.kind == Work::Raise;
+    const float s = p.s, x = 28 * s, right = 274 * s, step = 24 * s;
+    const int room = std::max(1, int((p.v.h - 236 * s) / step));
+    const int count = int(w.towns.size());
+    w.siteTop = std::clamp(w.siteTop, 0, std::max(0, count - room));
+    auto scroll = [this](int d) { works_.siteTop -= d; };
+    auto zoom = [this, &g](int d) {
+        Spot at;
+        if (!view_ || !view_->pick(mx_, my_, at.x, at.y)) return;
+        const double dist = std::clamp(lookDist_ * (d > 0 ? 0.72 : 1.4), 100e3, 3e6);
+        const double scale = dist / lookDist_;
+        g.lookAt(at.x + (lookX_ - at.x) * scale, at.y + (lookY_ - at.y) * scale, dist);
+    };
+    hots_.push_back({{0, 0, p.v.w, p.v.h}, {}, zoom});
+    hots_.push_back({{0, 0, right + 16 * s, p.v.h}, {}, scroll});
+    p.t.box(0, 0, p.v.w, p.v.h, rgb(0x111827, 36));
+    auto select = [this, &g, room](int i, bool focus) {
+        auto& q = works_;
+        q.site = q.towns[size_t(i)];
+        q.siteTop = std::clamp(q.siteTop, i - room + 1, i);
+        if (focus) {
+            const Spot t = spot(g, q.site);
+            g.lookAt(t.x - 90000, t.y, 480e3);
+        }
+        sound::play(sound::Cue::Pencil);
+    };
+    const float top = 106 * s, foot = top + step * float(std::min(count, room));
+    std::vector<int> factories(size_t(count), 0), training(size_t(count), 0);
+    for (const auto& job : eco.works()) if (job.place >= 0) {
+        const auto at = std::find(w.towns.begin(), w.towns.end(), job.place);
+        if (at == w.towns.end()) continue;
+        const auto i = size_t(at - w.towns.begin());
+        if (job.kind == Work::Floor) ++factories[i];
+        if (job.kind == Work::Raise && job.done < 0) ++training[i];
+    }
+    // Draw the selected pin last so it stays legible in dense industrial districts.
+    for (bool selected : {false, true}) for (int i = 0; i < count; ++i) {
+        const int cell = w.towns[size_t(i)];
+        if ((cell == w.site) != selected) continue;
+        const Pixel a = p.at(spot(g, cell));
+        if (!a.ok || a.x < right + 32 * s || a.x > p.v.w - 14 * s || a.y < 16 * s || a.y > p.v.h - 14 * s) continue;
+        const Rect hit{a.x - 12 * s, a.y - 12 * s, a.x + 12 * s, a.y + 12 * s};
+        const bool lit = selected || over(hit);
+        const auto ink = selected ? kRed : kBlue;
+        p.t.disc(a.x, a.y, (lit ? 13 : 10) * s, lit ? ink : kPaper, ink);
+        glyph(p, a.x, a.y, train ? Sign::Recruit : Sign::Works, lit ? kCream : ink, lit ? ink : kPaper);
+        if (lit) {
+            const std::string name = c.townAt(cell);
+            const float half = p.t.width(name, {14 * s, 0, 0, 0.012f, Text::Sign}) / 2 + 9 * s;
+            const float cx = std::min(p.v.w - half, std::max(right + 20 * s + half, a.x)), cy = a.y + (a.y < 48 * s ? 28 : -28) * s;
+            p.t.box(cx - half, cy - 11 * s, cx + half, cy + 11 * s, ink);
+            p.sign(cx, cy + 5 * s, name, 14, kCream, Centre);
+        }
+        hots_.push_back({hit, [select, i] { select(i, false); }, zoom, "site:pin:" + c.townAt(cell)});
+    }
+    p.t.paper(12 * s, 12 * s, right + 16 * s, foot + 114 * s, kPaper, 7 * s, s, 41);
+    p.title(x, 46 * s, train ? "Training town" : "Factory site", 24);
+    button(p, {right - 76 * s, 24 * s, right, 48 * s}, "Fit map", 0, false, [this, &g] { siteOpen(g, works_.siting); }, kInk, "site:fit");
+    p.sign(x, 68 * s, fits(p, train ? nation::title(*eco.data, order) : kShopName[order.what], 14, right - x), 14, kBlue);
+    p.sign(x, 92 * s, "Pick a town or pin. Scroll to zoom.", 13, kFaint);
+    p.sign(right, 92 * s, say("%d-%d / %d", w.siteTop + 1, std::min(count, w.siteTop + room), count), 12, kFaint, Right);
+    int chosen = 0;
+    for (int i = 0; i < count; ++i) {
+        const int cell = w.towns[size_t(i)];
+        const bool on = cell == w.site;
+        if (on) chosen = i;
+        if (i < w.siteTop || i >= w.siteTop + room) continue;
+        const float y = top + step * float(i - w.siteTop);
+        const Rect row{x - 6 * s, y, right + 6 * s, y + step};
+        if (on || over(row)) p.t.box(row.x0, row.y0, row.x1, row.y1, on ? kBlue : kWash);
+        const auto ink = on ? kCream : kInk;
+        p.sign(x, y + 16 * s, fits(p, c.townAt(cell), 14, right - x - 70 * s), 14, ink);
+        if (factories[size_t(i)]) glyph(p, right - 53 * s, y + 12 * s, Sign::Works, ink, kPaper);
+        if (training[size_t(i)]) glyph(p, right - 32 * s, y + 12 * s, Sign::Recruit, ink, kPaper);
+        if (c.ground->rail[size_t(cell)]) p.sign(right, y + 16 * s, "rail", 11, ink, Right);
+        hots_.push_back({row, [select, i] { select(i, true); }, scroll, "site:town:" + c.townAt(cell)});
+    }
+    p.t.box(x, foot + 5 * s, right, foot + 6 * s, kRule);
+    p.sign(x, foot + 25 * s, fits(p, c.townAt(w.site), 16, right - x), 16, kBlue);
+    p.sign(x, foot + 44 * s, say("%d factory projects, %d units training", factories[size_t(chosen)], training[size_t(chosen)]), 13);
+    p.sign(x, foot + 62 * s, train ? say("%d weeks until trained if supplied", eco.data->types[size_t(order.what)].weeks) : "Losing this town disrupts production.", 12, kFaint);
+    button(p, {x, foot + 74 * s, x + 84 * s, foot + 100 * s}, "Cancel", 0, false, [this, &g] { siteClose(g, false); }, kInk, "site:cancel");
+    button(p, {x + 94 * s, foot + 74 * s, right, foot + 100 * s}, train ? "Train here" : "Build here", 0, false, [this, &g] { siteClose(g, true); }, kBlue, "site:choose");
+}
 
 campaign::Country* Ui::booksOf(const app::Game& g) const { return g.war ? g.war->books(g.nation) : nullptr; }
 nation::Outlook Ui::ahead(const campaign::Country& k, const nation::Economy& e, int days, std::vector<nation::Month>* course) const {
     if (const int today = k.economy.today(); earlyDay_ != today) earlyDay_ = today, early_ = nation::soon(*k.files, k.economy, k.asked, today - (k.economy.warSince() ? k.economy.warSince() : k.files->data->begins));
     return nation::foresee(*k.files, e, k.following != 0, days, early_, course);
 }
-std::string Ui::townOf(const app::Game& g, const Work& w) { return w.place >= 0 && g.war->friends(g.nation, g.war->owner[size_t(w.place)]) ? g.war->townAt(w.place) : ""; }
+std::string Ui::townOf(const app::Game& g, const Work& w) { return size_t(w.place) < g.war->owner.size() && g.war->friends(g.nation, g.war->owner[size_t(w.place)]) ? g.war->townAt(w.place) : ""; }
 static std::string soon(int days) { return days < 14 ? days == 1 ? "a day" : say("%d days", days) : days < 100 ? say("%d weeks", (days + 3) / 7) : say("%d months", (days + 15) / 30); }
 
 std::string Ui::fits(Paint& p, std::string t, float size, float room, bool typed) const {
@@ -63,7 +180,8 @@ float Ui::begunRows(Paint& p, app::Game& g, float x, float y, float e, float foo
         const int day = q.as.day(w.id), done = nation::share(eco, w);
         const bool late = w.promised > 0 && (day < 0 || day > w.promised + 2);
         const float nibs = e - 54 * s, bar1 = nibs - 122 * s, bar0 = bar1 - 88 * s;
-        p.sign(x, y + 17 * s, fits(p, nation::title(d, w), 14, bar0 - x - 10 * s), 14, kBlue);
+        const auto town = w.kind == Work::Floor || w.kind == Work::Raise ? townOf(g, w) : "";
+        p.sign(x, y + 17 * s, fits(p, nation::title(d, w) + (town.empty() ? "" : " in " + town), 14, bar0 - x - 10 * s), 14, kBlue);
         p.t.box(bar0, y + 9 * s, bar1, y + 17 * s, alpha(kInk, 0.12f)), p.t.box(bar0, y + 9 * s, bar0 + (bar1 - bar0) * float(done) / 1000, y + 17 * s, kBlue);
         p.sign(nibs - 8 * s, y + 17 * s, day < 0 ? "not within a year" : nation::dayWords(day), 13.5f, late || day < 0 ? kRed : kInk, Right);
         hots_.push_back({at, {}, {}, say("build:row:%d", n + 1)});
@@ -77,6 +195,7 @@ float Ui::begunRows(Paint& p, app::Game& g, float x, float y, float e, float foo
             } else if (w.kind == Work::Pieces) how = thousands(w.made / 1000) + " are made";
             else if (w.kind == Work::Store) how = thousands(w.made / 1000000 * 1000) + " tonnes laid by";
             else how = w.made >= w.amount ? "The steel is there; the buildings are going up" : say("%d %% of its steel is there", int(w.made * 100 / std::max<int64_t>(1, w.amount)));
+            if (w.kind == Work::Floor && !town.empty()) how = town + ". " + how;
             if (late) how += ". First planned for " + nation::dayWords(w.promised);
             const auto t = q.takes.find(w.id);
             tip(at, how, t == q.takes.end() ? Signs{} : costs(t->second), t != q.takes.end());
@@ -97,12 +216,20 @@ float Ui::orderRow(Paint& p, app::Game& g, float x, float y, float e, const std:
     campaign::Country* k = booksOf(g);
     const nation::Economy& eco = k->economy;
     const nation::Data& d = *k->files->data;
-    const float s = p.s;
-    const int today = eco.today();
+    const float s = p.s, y0 = y;
     auto at = works_.orders.find(id);
     if (at == works_.orders.end() || at->second.kind != start.kind || at->second.what != start.what || (start.kind <= Work::Turn && at->second.amount != start.amount) || (start.kind == Work::Turn && at->second.formation != start.formation)) at = works_.orders.insert_or_assign(id, start).first;
     Work& w = at->second;
     if (w.kind == Work::Turn) w.number = start.number;
+    if ((w.kind == Work::Floor || w.kind == Work::Raise) && !works_.towns.empty()) {
+        const bool train = w.kind == Work::Raise;
+        if (std::find(works_.towns.begin(), works_.towns.end(), w.place) == works_.towns.end()) w.place = works_.towns.front();
+        const std::string label = (train ? "Train in " : "Build in ") + townOf(g, w) + (train ? say("   /   %d weeks", d.types[size_t(w.what)].weeks) : "");
+        const float width = e - x - 108 * s;
+        p.sign(x, y + 16 * s, fits(p, label, 14, width), 14, kBlue);
+        button(p, {e - 104 * s, y, e, y + 23 * s}, "Choose on map", 0, false, [this, &g, id] { siteOpen(g, id); }, kBlue, train ? "raise:town" : "floor:town");
+        y += 28 * s;
+    }
     if (w.kind == Work::Raise || (w.kind == Work::Turn && w.number <= 0)) w.number = g.war->number(g.nation, w);
     const bool same = (w.kind == Work::Pieces || w.kind == Work::Store) && std::any_of(eco.works().begin(), eco.works().end(), [&](auto& r) { return r.done < 0 && r.kind == w.kind && (r.kind == Work::Store || r.what == w.what); });
     const bool full = eco.running() >= nation::kPlaces && !same;
@@ -118,7 +245,12 @@ float Ui::orderRow(Paint& p, app::Game& g, float x, float y, float e, const std:
     const Trial* t = full ? nullptr : &trial("order:" + id + say(":%d:%d:%lld:%d", w.kind, w.what, (long long)w.amount, w.formation), [w](nation::Economy& c) { if (w.kind == Work::Turn) c.recast(w.formation); return c.start(w); });
     button(p, {e - 70 * s, y + 2 * s, e, y + 24 * s}, word.c_str(), 0, false, full ? std::function<void()>() : [this, id, &g, k, day = t->known ? t->day : -1, known = t->known] {
         const Work mine = works_.orders[id];
-        if (const int n = g.war->build(g.nation, mine); n >= 0) { if (known) k->economy.promise(n, day); g.report("begun: " + nation::title(*k->files->data, mine) + (day > 0 ? ", " + nation::dayWords(day) : "")), sound::play(sound::Cue::Stamp); }
+        if (const int n = g.war->build(g.nation, mine); n >= 0) {
+            if (known) k->economy.promise(n, day);
+            const auto town = mine.kind == Work::Floor || mine.kind == Work::Raise ? townOf(g, mine) : "";
+            g.report("begun: " + nation::title(*k->files->data, mine) + (town.empty() ? "" : " in " + town) + (day > 0 ? ", " + nation::dayWords(day) : ""));
+            sound::play(sound::Cue::Stamp);
+        }
         works_.orders.erase(id), changed();
     }, kRed, "order:begin:" + id);
     std::string line;
@@ -136,7 +268,7 @@ float Ui::orderRow(Paint& p, app::Game& g, float x, float y, float e, const std:
     float yy = y + 42 * s;
     if (!all.empty()) yy += signs(p, all, x, yy, e - x, true, 0, 0, nullptr) + 3 * s;
     else if (t && t->known) p.sign(x, yy + 9 * s, "Nothing else gets less because of it", 12, kFaint), yy += 14 * s;
-    (void)today;
-    return yy - y;
+
+    return yy - y0;
 }
 }  // namespace ui

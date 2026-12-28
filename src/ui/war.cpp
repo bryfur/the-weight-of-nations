@@ -715,6 +715,7 @@ void Ui::division(Paint& p, float x, float y, float h, int i, const app::Game& g
 static float share(const Unit& u) { return float(u.men) / float(std::max(1, u.start)); }
 
 void Ui::warOverlay(Paint& p, app::Game& g) {
+    if (works_.open && !works_.siting.empty()) { g.pointed = -1; siteMap(p, g); return; }
     seatTell(g);
     if (seat_.open) { seatPage(p, g), modals(p, g); return; }        // the peace table: nothing else lies there while he sits at it
     const int on = inside_ && !busy() && !hot(mx_, my_) ? counterAt(g, mx_, my_) : -1;         // hot(): the papers of the last frame are gone, so this looks at none
@@ -725,6 +726,27 @@ void Ui::warOverlay(Paint& p, app::Game& g) {
         p.t.box(x0, y0, x1, y1, alpha(kBlue, 0.10f));
         p.t.line(x0, y0, x1, y0, 1.6f * s, 1.6f * s, pen), p.t.line(x1, y0, x1, y1, 1.6f * s, 1.6f * s, pen);
         p.t.line(x0, y1, x1, y1, 1.6f * s, 1.6f * s, pen), p.t.line(x0, y0, x0, y1, 1.6f * s, 1.6f * s, pen);
+    }
+    // Sites are grouped by town. Keep the counter and its orders accessible underneath.
+    if (g.supplyShown && !modal() && p.v.camera.dist <= 2.5e6) if (const auto* k = booksOf(g)) {
+        std::map<int, std::vector<const nation::Work*>> sites;
+        for (const auto& job : k->economy.works()) if (size_t(job.place) < g.war->owner.size() &&
+            (job.kind == nation::Work::Floor || (job.kind == nation::Work::Raise && job.done < 0)))
+            sites[job.place].push_back(&job);
+        for (const auto& [cell, jobs] : sites) {
+            const Pixel a = p.at(spot(g, cell));
+            if (!a.ok) continue;
+            const float x = a.x + 17 * p.s, y = a.y - 17 * p.s;
+            const bool held = g.war->friends(g.nation, g.war->owner[size_t(cell)]);
+            const auto ink = held ? kBlue : kRed;
+            p.t.disc(x, y, 11 * p.s, kPaper, ink);
+            const bool factory = std::any_of(jobs.begin(), jobs.end(), [](auto job) { return job->kind == nation::Work::Floor; });
+            glyph(p, x, y, factory ? Sign::Works : Sign::Recruit, ink, kPaper);
+            if (std::hypot(mx_ - x, my_ - y) <= 12 * p.s) {
+                hint_ = g.war->townAt(cell) + (held ? "  /  " : " (lost)  /  ") + nation::title(*k->economy.data, *jobs.front());
+                if (jobs.size() > 1) hint_ += say(" and %zu more", jobs.size() - 1);
+            }
+        }
     }
     landsTell(g);
     groupMarks(p, g), drawOthers(p, g), drawExercises(p, g), drawAims(p, g), drawLetters(p, g), drawBouts(p, g), drawWarGrips(p, g);

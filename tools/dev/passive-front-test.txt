@@ -1,0 +1,23 @@
+# start: --front
+# France, September 1939. Quiet armies do not stop the clock and can be managed in one click.
+wait 1
+click @menu:New_war
+click @list:FR
+click @choose:begin
+wait 1
+try @read:away
+wait 0.3
+try @tonight:away
+wait 0.3
+days 192:00
+refuse lull: .* ask
+no @lull:done
+try @ask:later
+try @pool:staffs
+click @hud:lull
+meet @lull:done
+shot passive-front
+click @lull:all:Dig
+expect lull: .*: Dig
+click @lull:done
+no @lull:done

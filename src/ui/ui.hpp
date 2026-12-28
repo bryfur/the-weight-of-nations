@@ -490,6 +490,7 @@ private:
     void raidPoint(app::Game&, Spot), raidSign(app::Game&, bool big);
     struct Found { int hour = 0, cell = -1, hq = -1; bool warned = false, thin = false; std::string text; };       // thin: a thin place in their line: no news once it is no longer theirs
     std::vector<Found> found_;                                  // what patrols and raids have brought, until he has read it; the newest last
+    bool lullReminders_ = false;                              // optional reminders about exhausted or finished commands
     bool lull_ = false, lullCame_ = false;                      // the sheet lies on the table of slips; it came by itself, and goes when nobody asks any more
     int lullTop_ = 0, raidAt_ = -1, lullSeen_ = -1, lullAt_ = -1000;             // the square a raid is weighed for; the last hour looked at
 
@@ -582,6 +583,9 @@ private:
         std::map<std::string, Trial> trials;                    // what would come of one thing more
         std::map<std::string, nation::Work> orders;             // on the table, not begun: with the number he has set
         std::vector<int> towns;
+        std::string siting; // draft order being placed on the campaign map
+        int site = -1, siteTop = 0;
+        double backX = 0, backY = 0, backDist = 0;
         int group = 6, kind = -1, shop = 2, top = 0;            // what is looked at on a page: a sort, a kind of division, a shop
         std::map<int, int> model;                               // [group]: the design
         design::Yard yard;                                      // what a division can be built of
@@ -595,7 +599,8 @@ private:
     void worksOpen(app::Game&, EcoPage page = Production), worksSheet(Paint&, app::Game&), worksAnew(app::Game&), worksReckon(app::Game&), withoutBooks(Paint&, app::Game&, Rect);          // worksOpen: again on the same page: closes it
     const nation::Month& monthShown(const nation::Economy&) const;
     Rect second(Paint&, Rect page, const char* title, float w, float h);
-    bool worksKey(int key);
+    bool worksKey(int key, app::Game&);
+    void siteOpen(app::Game&, const std::string& id), siteClose(app::Game&, bool accept), siteMap(Paint&, app::Game&);
     void turnTo(EcoPage page);
     void changed() { works_.day = -1, weeksAt_ = -1, did("economy"); }          // something was ordered: all is reckoned anew
     const Trial& trial(const std::string& id, std::function<int(nation::Economy&)> what);

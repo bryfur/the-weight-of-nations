@@ -6,7 +6,7 @@
 #include <algorithm>
 
 namespace ui {
-constexpr float kEdge = 12, kWord = 11.5f;
+constexpr float kEdge = 12, kWord = 11.0f;
 
 // Small signs, drawn with the pen: the first six are those of pageIcon().
 void glyph(Paint& p, float x, float y, Sign what, uint32_t ink, uint32_t ground) {
@@ -121,11 +121,20 @@ void Ui::hudButton(Paint& p, app::Game& g, Rect r, const Button& b) {
     else if (k > 0.01f) p.t.box(r.x0 + s, r.y0 + s, r.x1 - s, r.y1 - s, alpha(kInk, 0.10f * k)), p.t.box(r.x0 + s, r.y1 - 3.5f * s, r.x1 - s, r.y1 - s, alpha(kTicket, k));
     const uint32_t ink = b.on ? kCream : b.live ? kInk : alpha(kInk, 0.28f);
     Paint big = p;
-    big.s *= 1.32f;
-    glyph(big, cx, b.word.empty() ? (r.y0 + r.y1) / 2 + (down ? s : 0) : r.y0 + (down ? 18.5f : 17.5f) * s, b.sign, ink, b.on ? kInk : kPaper);
-    if (!b.word.empty()) p.sign(cx, r.y1 - 7 * s, b.word, b.size, ink, Centre);
-    if (b.count == ".") p.t.disc(cx + 14 * s, r.y0 + 8 * s, 4 * s, kBlue, kPaper);        // its staff has a proposal: propose.cpp
-    else if (!b.count.empty()) p.t.disc(cx + 14 * s, r.y0 + 8 * s, 6.8f * s, kTicket, kPaper), p.sign(cx + 14 * s, r.y0 + 12 * s, b.count, 11, kCream, Centre);
+    // The drawings have different ink bounds. Keep a common 17-18 px optical box.
+    float scale = 1.1f;
+    switch (b.sign) {
+    case Sign::Recruit: scale = 0.97f; break;
+    case Sign::Troops: case Sign::Eye: case Sign::Hall: scale = 1.02f; break;
+    case Sign::Bars: case Sign::Flag: scale = 1.22f; break;
+    case Sign::Aircraft: case Sign::Anchor: scale = 1.16f; break;
+    default: break;
+    }
+    big.s *= b.word.empty() ? 1.32f : scale;
+    glyph(big, cx, b.word.empty() || b.size == 0 ? (r.y0 + r.y1) / 2 + (down ? s : 0) : r.y0 + (down ? 14.5f : 13.5f) * s, b.sign, ink, b.on ? kInk : kPaper);
+    if (!b.word.empty() && b.size > 0) p.sign(cx, r.y1 - 5 * s, b.word, b.size, ink, Centre);
+    if (b.count == ".") p.t.disc(cx + 12 * s, r.y0 + 8 * s, 4 * s, kBlue, kPaper);        // its staff has a proposal: propose.cpp
+    else if (!b.count.empty()) p.t.disc(cx + 12 * s, r.y0 + 8 * s, 6.0f * s, kTicket, kPaper), p.sign(cx + 12 * s, r.y0 + 12 * s, b.count, 11, kCream, Centre);
     if (over(r) && !b.on) hint_ = b.live || b.why.empty() ? b.hint + (b.key ? " (" + keyName(g, b.key) + ")" : "") : b.hint + ": " + b.why;
     std::function<void()> click;
     if (b.live) click = b.click ? b.click : [&g, key = b.key] { g.press.push_back(key); };
@@ -136,7 +145,7 @@ void Ui::hudButton(Paint& p, app::Game& g, Rect r, const Button& b) {
     hots_.push_back({r, std::move(click), {}, b.name});
 }
 
-int Ui::armyWaits(const app::Game& g) const { return g.war->waits ? waitingFor(g) : 0; }        // a quiet front can wait: its slip comes by itself, and until then its number stands on the paper alone
+int Ui::armyWaits(const app::Game& g) const { return g.war->waits ? waitingFor(g) : 0; }        // Routine front duties are optional.
 void Ui::putDown(app::Game& g) {
     if (g.squadron >= 0) chooseSea(g, -1);
     tool_ = Tool::None, fleet_ = -1, airHq_ = -1, giving_ = false, standings_.clear(), flights_.clear();
@@ -146,8 +155,8 @@ void Ui::deskRow(Paint& p, app::Game& g, Rect r) {
     struct Link { const char* word; const char* name; const char* hint; int count; bool on; std::function<void()> click; };
     std::vector<Link> all{{"HQ", "hud:orders", "Headquarters, orders, operations and staff", c.waits ? waitingFor(g) : 0, ordersOpen_, [this] { ordersOpen_ = !ordersOpen_, hqTab_ = ordersTop_ = 0; }}};
     if (c.calms) if (const auto quiet = lulls(g); !quiet.empty()) {     // not before there is one
-        const auto ask = std::count_if(quiet.begin(), quiet.end(), [&](int h) { return c.hqs[size_t(h)].wish != campaign::Hq::Content; });
-        all.push_back({"Quiet fronts", "hud:lull", "Quiet fronts: dig in, train, patrol, rest, raid", int(ask), lullLies(g), [this, &g] { lullOpen(g); }});
+        const auto ask = std::count_if(quiet.begin(), quiet.end(), [&](int h) { return c.hqs[size_t(h)].wish == campaign::Hq::Worn; });
+        all.push_back({"Quiet fronts", "hud:lull", "Quiet fronts. The count shows armies needing rest", int(ask), lullLies(g), [this, &g] { lullOpen(g); }});
     }
     all.push_back({"Readiness", "hud:tonight", "If war came tonight: what each side could field (F8)", 0, tonight_, [this] { tonight_ = true; }});
     if (c.persons) all.push_back({"Commanders", "army:commanders", "Who commands what, who is free, and what each has done", 0, false, [this, &g] { rollOpen(g); }});         // people.cpp
@@ -210,7 +219,7 @@ void Ui::hudBar(Paint& p, app::Game& g) {
     if (war && !aloft_ && mornings_.size() > 1) add(Sign::Page, "Report", "The latest morning report", "hud:report", 0, true, "", false, [this] { morning_ = true, sound::play(sound::Cue::Paper); });
     // Every button as wide as its word, and all of them left of the clock.
     // As wide as the middle of the screen leaves it, or, on a narrow one, as wide as the clock can move to the right for it: up to the diary.
-    const float s = p.s, y0 = 6 * s, y1 = kHud * s, room = std::max(p.v.w / 2 - (kClock / 2 + 8 + kEdge) * s, p.v.w - (kEdge + 280 + 6 + kClock + 8 + kEdge) * s);
+    const float s = p.s, y0 = 6 * s, y1 = 46 * s, room = std::max(p.v.w / 2 - (kClock / 2 + 8 + kEdge) * s, p.v.w - (kEdge + 280 + 6 + kClock + 8 + kEdge) * s);
     std::vector<float> wide;
     float sum = 0;
     for (float size = kWord; size >= 8; size -= 0.25f) {        // smaller letters rather than under the clock's papers
@@ -218,7 +227,15 @@ void Ui::hudBar(Paint& p, app::Game& g) {
         for (auto& b : all) b.size = size, wide.push_back(std::max(33 * s, p.t.width(b.word, {size * s, 0, 0, 0.012f, Text::Sign}) + 0.7f * size * s)), sum += wide.back();
         if (sum <= room) break;
     }
-    const float more = std::clamp((room - sum) / float(all.size()), 0.0f, 7 * s), x1 = kEdge * s + sum + more * float(all.size());
+    // On compact screens reserve the clock and pending papers before allocating label space.
+    const float limit = p.v.w - (2 * kEdge + kClock + 8 + 92) * s;
+    if (sum > limit) {
+        for (auto& b : all) b.size = 0;
+        const float cell = std::clamp(limit / float(all.size()), 25 * s, 36 * s);
+        wide.assign(all.size(), cell);
+        sum = cell * float(all.size());
+    }
+    const float more = std::clamp((std::min(room, limit) - sum) / float(all.size()), 0.0f, 3 * s), x1 = kEdge * s + sum + more * float(all.size());
     float x = kEdge * s;
     barEnd_ = x1;
     p.t.paper(x, y0, x1, y1, kPaper, 7 * s, s, 41);

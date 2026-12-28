@@ -22,7 +22,7 @@ void Ui::take(app::Game& g, const app::Opening& o) {
     g.selected.clear(), g.formations.clear(), step_ = pupil_ = lessonWaits_ = -1, clashes_.clear(), seen_.clear(), weighedFor_ = -1;
     warBegin(g);
     countries_ = false, page_ = 0, wroteAt_ = -1, open_.clear(), put_.clear(), westAt_ = westFrom_ = -1, turns_.clear(), forcing_ = -1, g.papers.clear(), g.answers.clear(), attack_ = 0, decided_.clear(), day_ = false;
-    slips_.clear(), found_.clear(), lullSeen_ = -1, seat_ = {}, person_ = {}, postSeen_.clear();
+    slips_.clear(), found_.clear(), lullSeen_ = -1, lullReminders_ = false, seat_ = {}, person_ = {}, postSeen_.clear();
     if (!o.file) { if (g.front && g.war) { g.war->affairs.on = true, g.war->setCalm(true), g.war->setPersons(true); if (!std::getenv("WW2_LED")) g.war->setWaits(waitOn_); } return; }       // WW2_LED: for scripts about something else
     if (const savefile::Part* p = o.file->find("desk")) {
         std::istringstream in(std::string(p->bytes.begin(), p->bytes.end()));
@@ -40,6 +40,7 @@ void Ui::take(app::Game& g, const app::Opening& o) {
             if (what == "west") w >> westFrom_;
             if (what == "found" && g.war) if (Found f; w >> f.hour >> f.cell >> f.hq >> f.warned >> f.thin && f.cell >= -1 && f.cell < int(g.war->ground->size()) && f.hq >= -1 && f.hq < int(g.war->hqs.size())) { std::getline(w >> std::ws, f.text); f.thin &= f.cell >= 0; if (!f.text.empty()) found_.push_back(f); }
             if (what == "tostaffs") toStaffs_ = true;
+            if (what == "lullreminders") { lullReminders_ = true; int at; if (w >> at && g.war && at >= 0 && at <= g.war->hour) lullAt_ = at; }
             if (what == "fullnews") quiet_.digest = false;
             if ((what == "operation1" || what == "operation2") && g.war) operations_.read(w, *g.war, g.nation, what == "operation2");
             if (what == "heardout") if (std::string who; w >> who) w >> heardOut_[who];
@@ -72,6 +73,7 @@ void Ui::save(app::Game& g, savefile::File& f) {
     for (auto& [id, n] : put_) if (std::none_of(g.papers.begin(), g.papers.end(), [&](auto& q) { return q.id == id; })) o << "put " << id << ' ' << n << "\n";
     // What he has said once and holds: new divisions, quiet weeks, armies that go on.
     if (toStaffs_) o << "tostaffs\n";
+    if (lullReminders_) o << "lullreminders " << lullAt_ << "\n";
     if (!quiet_.digest) o << "fullnews\n";
     operations_.write(o);
     for (auto& [who, at] : heardOut_) o << "heardout " << who << ' ' << at << "\n";

@@ -70,7 +70,7 @@ void Ui::productionPage(Paint& p, app::Game& g, Rect r) {
     };
     const float rx = mid + 6 * s;
     std::string more;
-    for (auto& q : eco.works()) if (q.kind == Work::Floor && q.done < 0) { const int day = w.as.day(q.id); more = std::string(kShopName[q.what]) + (day < 0 ? "" : ", " + dayWords(day)); break; }
+    for (auto& q : eco.works()) if (q.kind == Work::Floor && q.done < 0) { const int day = w.as.day(q.id); more = std::string(kShopName[q.what]) + (townOf(g, q).empty() ? "" : " in " + townOf(g, q)) + (day < 0 ? "" : ", " + dayWords(day)); break; }
     p.sign(rx, y + 11 * s, "New factories", 12, kFaint);
     p.sign(rx, y + 32 * s, fits(p, more.empty() ? "None are being built" : more, 15, r.x1 - rx - 90 * s), 15, more.empty() ? kInk : kBlue);
     button(p, {r.x1 - 78 * s, y + 12 * s, r.x1, y + 36 * s}, "Build", 0, false, [this] { works_.sheet = FactorySheet, sound::play(sound::Cue::Paper); }, kRed, "head:factories");
@@ -323,7 +323,8 @@ void Ui::factorySheet(Paint& p, app::Game& g, Rect page) {
     y += 6 * s;
     if (shop != CivilShop && shop != Shipyard && shop != RailShop && eco.shopFloor(shop) > 0) {
         Work v;
-        v.kind = Work::Floor, v.what = shop, v.amount = eco.shopFloor(shop) / 10;
+        v.kind = Work::Floor, v.what = shop, v.amount = std::max<int64_t>(1, eco.shopFloor(shop) / 10);
+        if (!works_.towns.empty()) v.place = works_.towns.front();
         orderRow(p, g, x, y, e, "floor", v, "Build");
     } else p.sign(x, y + 14 * s, shop == CivilShop ? "Civilian factories are not enlarged by order." : "Their size follows the plan.", 13.5f, kFaint);
 }

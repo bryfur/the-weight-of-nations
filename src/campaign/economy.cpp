@@ -232,6 +232,18 @@ void Campaign::account(Country& home) {
         for (int i = 0; i < kDesigns; ++i) a.lost[i] += b.lost[i], a.broken[i] += b.broken[i];
         a.dead += b.dead, a.hurt += b.hurt, a.trains += b.trains;
     }
+    // The national books retain the plant. It produces again when its town is recovered.
+    // A captured building site loses its uncommitted work, as with a cancelled order.
+    std::vector<int> stopped;
+    for (const auto& w : e.works()) if (w.kind == Work::Floor && size_t(w.place) < owner.size() && !friends(home.nation, owner[size_t(w.place)])) {
+        if (w.done < 0 && w.made < w.amount) {
+            stopped.push_back(w.id);
+            say(Event::Note, home.nation, w.place, 2, "Construction halted at " + townAt(w.place) + " after the town was lost.", true);
+        }
+        if (w.made > 0 && (w.done >= 0 || w.from <= e.today())) d.unavailable[w.what] += w.made;
+    }
+    for (int id : stopped) e.stop(id);
+    std::copy_n(d.unavailable, kShops, home.asked.unavailable);
     Supply s = e.day(d);
     for (int f = 0; f < kFronts; ++f) {
         for (int c = 0; c < kShells; ++c) s.front[f].shells[c] = std::max<int64_t>(0, s.front[f].shells[c] - far.front[f].shells[c]);
@@ -547,7 +559,13 @@ int Campaign::build(uint8_t nation, nation::Work w) {
     Country* k = books(nation);
     if (!k || (w.kind != nation::Work::Pieces && w.kind != nation::Work::Store && k->economy.running() >= nation::kPlaces)) return -1;
     if (w.kind <= nation::Work::Turn && w.number <= 0) w.number = number(nation, w);
-    if (w.kind == nation::Work::Raise && w.place < 0) if (const auto d = depots(nation); !d.empty()) w.place = d[0];
+    if (w.kind == Work::Floor && (w.what < 0 || w.what >= kShops || w.amount <= 0)) return -1;
+    if (w.kind == Work::Raise || w.kind == Work::Floor) {
+        const auto towns = depots(nation);
+        if (w.place < 0) {
+            if (!towns.empty()) w.place = towns.front();
+        } else if (std::find(towns.begin(), towns.end(), w.place) == towns.end()) return -1;
+    }
     if (w.kind == nation::Work::Turn) {
         int unit = -1;
         for (size_t i = 0; i < units.size(); ++i) if (units[i].nation == nation && !units[i].gone_() && units[i].formation == w.formation) unit = int(i);

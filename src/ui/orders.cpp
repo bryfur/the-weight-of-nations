@@ -718,6 +718,8 @@ void Ui::ordersPage(Paint& p, app::Game& g) {
         head("Reports");
         rows.push_back({"Foreign wars", "Minor powers off the map joining other wars", "", quiet_.digest ? "diary only" : "full alerts", false, false,
             [this] { quiet_.digest = !quiet_.digest; }, "hq:foreign"});
+        rows.push_back({"Quiet fronts", "When troops need rest or finish their task", "", lullReminders_ ? "remind me" : "on request", false, false,
+            [this] { lullReminders_ = !lullReminders_; }, "hq:lullreminders"});
         head("Ministries");
         if (auto* k = booksOf(g); k && k->economy.data)
             rows.push_back({"War economy", "Direct factory effort and scarce supplies", "", "priorities", false, false, tab(5), "hq:priorities"});

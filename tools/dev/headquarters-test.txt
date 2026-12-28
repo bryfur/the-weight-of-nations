@@ -17,6 +17,8 @@ shot headquarters
 click @hq:staff
 meet @hq:initiative
 shot headquarters-staff
+click @hq:lullreminders
+click @hq:lullreminders
 click @hq:priorities
 click @hq:focus:2
 click @hq:focus:1

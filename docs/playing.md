@@ -47,6 +47,19 @@ With an artillery battalion selected, the same slip is the fire plan: shells and
 The watch on the war diary opens the list of events that slow or stop the clock.
 
 
+## Factory and training sites
+
+In **Production → Build**, select a factory type and **Choose on map**.
+For a new division, select its type in **Recruitment** and use the same button.
+Choose a pin or a town from the list. The wheel zooms the map or scrolls the list.
+**Fit map** brings all sites back into view. Confirm the site to return to the draft,
+then select **Build** or **Raise** to commit resources. Escape cancels the site change.
+
+The list uses up to 24 eligible home towns behind the front. **F6** shows sites
+on the supply map. If a factory town falls, uncommitted construction stops and
+installed capacity stays offline until friendly control returns. New divisions
+assemble near their training town or fall back to the capital if necessary.
+
 ## Headquarters
 
 Open **Army → HQ**. The briefing puts papers in deadline order, then shows opening tasks,
@@ -100,6 +113,15 @@ without taking its objective.
 An after-action report records elapsed time since signing, losses, objectives secured and
 the last reported setback for each army. Select a finished assignment to revisit its target.
 An older save can lack forecasts and finishing times for past attacks.
+
+### Quiet fronts
+
+Routine duties continue without a prompt. **Army → Quiet fronts** lets you change
+duties or plan a raid. The count shows armies needing rest. To receive reminders
+when troops are worn out or a task is finished, select **HQ → Staff → Quiet fronts**.
+These reminders appear at most once every two weeks. Reports of weak spots in enemy lines
+appear in **HQ → Fronts**. Urgent intelligence still
+interrupts the clock.
 
 ### Reports from the front
 

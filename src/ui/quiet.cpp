@@ -13,7 +13,6 @@ void Ui::runDays(app::Game& g) {
     const Campaign& c = *g.war;
     if (ask_ || pool_) { refusal_ = ask_ ? "Your armies are waiting for an answer" : "The new divisions need an army first", refusedAt_ = -1, g.report("next: first " + std::string(ask_ ? "the armies" : "the divisions")); return; }
     if (!pencils_.empty()) { refusal_ = "Start or cancel the plan you have drawn first", refusedAt_ = -1, g.report("next: first the pencil"); return; }
-    if (const auto all = lulls(g); lull_ && std::any_of(all.begin(), all.end(), [&](int h) { return c.hqs[size_t(h)].wish != Hq::Content; })) { refusal_ = "An army on a quiet front is waiting for an answer", refusedAt_ = -1, g.report("next: first the quiet fronts"); return; }
     slips_.close(kLull, around(g));                             // he had it open by himself
     // What must be answered within the hour comes first. Everything else that lies open he knows of, and it stops the clock a day before its time and once more in the last hour.
     for (auto& q : g.papers) if (q.kind == app::Paper::Question && !q.quiet && q.due - c.hour <= 1) {      // quiet: he has begun it himself, and it stops no clock

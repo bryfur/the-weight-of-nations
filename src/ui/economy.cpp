@@ -103,6 +103,7 @@ Signs balance(const nation::Data& d, const nation::Outlook& a, const nation::Out
 
 // ---- The frame ------------------------------------------------------------------------------------------------
 void Ui::worksOpen(app::Game& g, EcoPage page) {
+    if (works_.open && !works_.siting.empty()) return;
     if (!g.war || !g.front || !begun_ || (modal() && !works_.open) || lab_.open || seaPage_ || !open_.empty()) return;          // a drawing board or the yards may lie over a menu
     if (works_.open && works_.page != page) { turnTo(page), g.report(std::string("the page ") + kPage[page]); return; }
     if (works_.open) { works_.open = false, sound::play(sound::Cue::Slide); return; }
@@ -111,7 +112,11 @@ void Ui::worksOpen(app::Game& g, EcoPage page) {
     if (page == Production) g.report("what we are building");
 }
 void Ui::turnTo(EcoPage page) { works_.page = page, works_.top = works_.sheet = 0, works_.drawing = works_.naming = false, works_.good.clear(), works_.said.clear(), sound::play(sound::Cue::Paper); }
-bool Ui::worksKey(int k) {
+bool Ui::worksKey(int k, app::Game& g) {
+    if (!works_.siting.empty()) {
+        if (k == SDLK_ESCAPE || k == SDLK_RETURN) siteClose(g, k == SDLK_RETURN);
+        return true;
+    }
     auto& w = works_;
     if (w.drawing && w.naming) {                                // his name for it: letters, as a typewriter has them
         if (k == SDLK_RETURN || k == SDLK_ESCAPE) w.naming = false;

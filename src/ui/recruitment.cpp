@@ -231,14 +231,16 @@ void Ui::recruitmentPage(Paint& p, app::Game& g, Rect r) {
     // The laws stand at the foot of the page, a line each.
     const std::vector<Lever> law = laws(g);
     float ly = r.y1 - float(law.size()) * 27 * s;
-    p.t.box(x, ly - 27 * s, e, ly - 27 * s + l, alpha(kRule, 0.9f)), p.title(x, ly - 7 * s, "Who is called up", 20);
-    const float laws_ = ly - 30 * s;
+    const bool left = y + 52 * s <= ly;
+    const float lx = left ? r.x0 : x, le = left ? wide : e;
+    p.t.box(lx, ly - 27 * s, le, ly - 27 * s + l, alpha(kRule, 0.9f)), p.title(lx, ly - 7 * s, "Who is called up", 20);
+    const float laws_ = left ? r.y1 : ly - 30 * s;
     for (auto& v : law) {
-        const Rect at{x - 6 * s, ly, e + 4 * s, ly + 26 * s};
+        const Rect at{lx - 6 * s, ly, le + 4 * s, ly + 26 * s};
         if (over(at)) p.t.box(at.x0, at.y0, at.x1, at.y1, alpha(kInk, 0.06f));
         const int step = std::clamp(eco.leaning(v.keys[0].key), 0, 5);
-        p.sign(x, ly + 18 * s, v.title, 14.5f), p.sign(e - 82 * s, ly + 18 * s, v.words[size_t(step ? step - 1 : 2)], 13, step ? kBlue : kFaint, Right);
-        stepper(p, g, e - 73 * s, ly + 13 * s, v, true, "");
+        p.sign(lx, ly + 18 * s, v.title, 14.5f), p.sign(le - 82 * s, ly + 18 * s, v.words[size_t(step ? step - 1 : 2)], 13, step ? kBlue : kFaint, Right);
+        stepper(p, g, le - 73 * s, ly + 13 * s, v, true, "");
         ly += 27 * s;
     }
     if (type < 0) {                                             // none of them is there yet, nor in the plan: what it takes, and the order
@@ -273,7 +275,7 @@ void Ui::recruitmentPage(Paint& p, app::Game& g, Rect r) {
         y += 17.5f * s;
     }
     static const char* const sorts[] = {"infantry", "cavalry", "mountain", "motor", "panzer", "fortress"};
-    y = std::max(y, from + 122 * s);
+    y = std::max(y, from + std::clamp(laws_ - from - 260 * s, 54 * s, 122 * s));
     const float tall = y - from - 2 * s;
     const std::string shows = std::string("division.") + sorts[std::min<size_t>(size_t(t.kind), 5)];
     pictured(p, g, {e - tall * 1.5f, from, e, from + tall}, shows);
@@ -286,13 +288,6 @@ void Ui::recruitmentPage(Paint& p, app::Game& g, Rect r) {
         Work v;
         v.kind = Work::Raise, v.what = what, v.amount = own >= 0 ? 1 + c.patternOf(own) : 0, v.place = q.towns.empty() ? -1 : q.towns[0];
         y += orderRow(p, g, x, y, e, "raise", v, "Raise") + 2 * s;
-        if (const auto o = q.orders.find("raise"); o != q.orders.end() && o->second.place >= 0 && y < laws_ - 16 * s) {
-            const std::string town = "At " + c.townAt(o->second.place) + say(", %d weeks of training. Change town", d.types[size_t(what)].weeks);
-            const Rect at{x, y - 4 * s, x + p.t.width(town, {13 * s, 0, 0, 0.012f, Text::Sign}), y + 14 * s};
-            p.sign(x, y + 9 * s, town, 13, over(at) ? kBlue : kInk);
-            hots_.push_back({at, [this] { auto& v2 = works_; int& now_ = v2.orders["raise"].place; auto i = std::find(v2.towns.begin(), v2.towns.end(), now_); now_ = i == v2.towns.end() || ++i == v2.towns.end() ? v2.towns[0] : *i, sound::play(sound::Cue::Pencil); }, {}, "raise:town"});
-            y += 22 * s;
-        }
     }
     // One that is there, behind the front: of several the next.
     std::vector<Work> turns;

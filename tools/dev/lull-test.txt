@@ -1,33 +1,27 @@
 # start: --front
-# France 1939, a front on which nothing moves: the armies ask what to do, one click each; a raid at a place he points to, and word of it by the next morning.
+# France 1939, a front on which nothing moves: ordinary duties wait in the panel until requested; a raid at a place he points to, and word of it by the next morning.
 wait 1
 click @menu:New_war
-click @choose:FR
+click @list:FR
 click @choose:begin
 wait 1
 try @read:away
 wait 0.3
 try @tonight:away
 wait 0.3
-key 2
-go
-until 6:30
-wait 0.5
-click @answer:1
-click @decide:yes
-key 4
-go
-orders 192:00 wait
-key 3
-key space
-expect lull: .* armies ask
+days 192:00
+try @ask:later
+try @pool:staffs
+refuse lull: .* ask
+no @lull:done
+click @hud:lull
 meet @lull:done
 wait 1
 shot lull1
 click @lull:all:Dig
 expect lull: .* armies: Dig
-click @lull:4th_Army:Patrol
-expect lull: 4th Army: Patrol
+click @lull:5th_Army:Patrol
+expect lull: 5th Army: Patrol
 wait 0.3
 shot lull2
 click @lull:raid
@@ -41,9 +35,10 @@ click @raid:company
 expect raid ordered: .*a company
 wait 0.5
 shot lull4
-# the clock ran when they asked, and runs on once the raid is signed
-meet @pool:staffs
-click @pool:staffs
+# Resume after reviewing the front and signing the raid.
+try @lull:done
+key 4
+go
 meet @found:read
 expect found: .*
 wait 1.5
@@ -52,7 +47,7 @@ click @found:show
 wait 2
 shot lull6
 click @found:read
-orders 900:00 wait
+days 900:00
 click @hud:lull
 wait 1
 shot lull7

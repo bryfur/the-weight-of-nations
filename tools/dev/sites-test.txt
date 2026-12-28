@@ -1,0 +1,48 @@
+# start: --front
+# Choose sites on the campaign map and verify the signed orders keep their towns.
+wait 1
+click @menu:New_war
+wait 0.3
+click @menu:Before_the_war
+click @choose:DE
+click @choose:begin
+wait 1
+try @read:away
+wait 0.3
+try @tonight:away
+wait 0.3
+shot compact-bar
+click @hud:production
+click @head:factories
+click @shop:3
+shot factory-draft
+click @floor:town
+wait 0.5
+shot factory-map
+click @site:town:Hamburg
+click @site:fit
+wait 0.5
+click @site:pin:Munich
+click @site:choose
+expect floor site: Munich
+click @order:begin:floor
+expect begun: .* in Munich
+key Escape
+click @hud:recruitment
+click @kind:infantry
+shot training-draft
+click @raise:town
+wait 0.5
+shot training-map
+click @site:town:Cologne
+key Escape
+click @raise:town
+click @site:pin:Leipzig
+click @site:choose
+expect raise site: Leipzig
+click @order:begin:raise
+expect begun: .* in Leipzig
+key Escape
+key F6
+wait 0.5
+shot sites-supply

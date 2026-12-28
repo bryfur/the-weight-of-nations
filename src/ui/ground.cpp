@@ -35,7 +35,10 @@ void Ui::skyTicket(Paint& p, app::Game& g) {
     if (!papers_ || !g.front || !begun_ || modal() || !g.war || !g.war->season || run_.on) return;
     const Campaign& c = *g.war;
     Rect r = skyStrip(p);                                       // over the diary; where papers wait, they lie at its right
-    const float s = p.s, w = r.x1 - r.x0 - (g.papers.empty() ? 0 : 92 * s), x = r.x0, y = r.y0;
+    const float s = p.s;
+    r.x0 = std::max(r.x0, clockLeft(p) + (kClock + 6) * s);
+    const float w = r.x1 - r.x0 - (g.papers.empty() ? 0 : 92 * s), x = r.x0, y = r.y0;
+    if (w < 74 * s) return;
     r.x1 = x + w;
     // For the country he looks at: the land nearest to the middle of the picture.
     const int at = c.ground->cellAt(p.v.camera.x, p.v.camera.y);
@@ -52,14 +55,14 @@ void Ui::skyTicket(Paint& p, app::Game& g) {
     p.t.paper(r.x0, r.y0, r.x1, r.y1, kPaper, 6 * s, s, 47);
     hots_.push_back({r, [&g] { g.press.push_back(SDLK_F5); }, {}, "sky"});
     const Going now = c.going(sky_[0].soil);
-    const bool narrow = !g.papers.empty();
+    const bool narrow = w < 270 * s;
     std::string ground = word(now);
     if (narrow) ground = ground.substr(0, ground.find(" ground"));
     const float first = narrow ? 74 * s : 104 * s;
     p.t.box(x + 10 * s, y + 16 * s, x + 20 * s, y + 26 * s, colour(now)), p.t.frame(x + 10 * s, y + 16 * s, x + 20 * s, y + 26 * s, std::max(1.0f, s), alpha(kInk, 0.5f));
     p.sign(x + 25 * s, y + 26 * s, ground, 13, kInk);
-    if (!sky_[1].known) p.sign(x + first + 8 * s, y + 26 * s, "No forecast", 12.5f, kFaint);
-    const int days = narrow ? 2 : 3;
+    if (!sky_[1].known && w >= first + 72 * s) p.sign(x + first + 8 * s, y + 26 * s, "No forecast", 12.5f, kFaint);
+    const int days = std::clamp(int((w - first - 4 * s) / (54 * s)), 0, 3);
     for (int d = 1; d <= days && sky_[1].known; ++d) {
         const Outlook& o = sky_[d];
         const float one = (w - first - 4 * s) / float(days), a = x + first + one * float(d - 1), faint = d == 1 ? 1.0f : d == 2 ? 0.8f : 0.6f;

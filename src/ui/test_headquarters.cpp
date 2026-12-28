@@ -103,10 +103,36 @@ static int transfers() {
     CHECK(tanks.gets[nation::ForPlanes] < regular.gets[nation::ForPlanes]);
     ui::staff::supply(e, nation::East);
     CHECK(e.policy.front[nation::East] > east);
+    {
+        auto open = e, closed = e;
+        nation::Demand blocked;
+        blocked.unavailable[nation::AmmoShop] = 2 * e.shopFloor(nation::AmmoShop);
+        open.day({}), closed.day(blocked);
+        CHECK(open.now().steelCould[nation::ForAmmo] > closed.now().steelCould[nation::ForAmmo]);
+        CHECK(open.shopFloor(nation::AmmoShop) == closed.shopFloor(nation::AmmoShop));
+        const auto stopped = closed.now().steelCould[nation::ForAmmo];
+        closed.day({});
+        CHECK(closed.now().steelCould[nation::ForAmmo] > stopped);
+    }
+    const auto towns = c.depots(c.player);
+    CHECK(towns.size() > 2);
+    nation::Work factory, division;
+    factory.kind = nation::Work::Floor, factory.what = nation::TankShop, factory.amount = 100;
+    division.kind = nation::Work::Raise, division.what = e.data->type("infantry");
+    CHECK(division.what >= 0);
+    factory.place = division.place = int(c.owner.size());
+    CHECK(c.build(c.player, factory) < 0 && c.build(c.player, division) < 0);
+    factory.place = towns[1], division.place = towns[2];
+    const int factoryId = c.build(c.player, factory), divisionId = c.build(c.player, division);
+    CHECK(factoryId > 0 && divisionId > 0);
     const auto save = c.save();
     CHECK(c.load(save));
     CHECK(c.asksLeave() && ui::field::strength(c.counsel) == strength);
     auto& loaded = c.books(c.player)->economy;
+    auto located = [&](int id, int cell) {
+        return std::any_of(loaded.works().begin(), loaded.works().end(), [&](const auto& w) { return w.id == id && w.place == cell; });
+    };
+    CHECK(located(factoryId, towns[1]) && located(divisionId, towns[2]));
     CHECK(ui::staff::focused(loaded, nation::UrgentTanks));
     CHECK(loaded.policy.front[nation::East] > east);
     ui::staff::focus(loaded, nation::UrgentTanks);
@@ -115,6 +141,9 @@ static int transfers() {
     CHECK(ui::field::approve(c, said));
     CHECK(!ui::field::approve(c, said));
     CHECK(c.counsel.agreed == c.hour && !c.asksLeave());
+    c.owner[size_t(towns[1])] = 0;
+    for (int h = 0; h < 25; ++h) c.step();
+    CHECK(!located(factoryId, towns[1]) && located(divisionId, towns[2]));
     std::printf("France authorized %d units after reload, once.\n", strength);
     return 0;
 }

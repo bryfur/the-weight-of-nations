@@ -8,7 +8,6 @@
 
 namespace ui {
 using namespace campaign;
-constexpr int kStaff = app::Game::kStaffKey;
 constexpr float kWide = 318, kEdge = 12;
 static std::string bare(const std::string& s) { return s.substr(0, s.find(" (")); }
 static const char* const kWord[] = {"Usual", "Dig", "Train", "Patrol", "Rest"};
@@ -34,7 +33,13 @@ std::vector<int> Ui::lulls(const app::Game& g) const {
     for (size_t h = 0; h < c.hqs.size(); ++h) if (c.hqs[h].nation == g.nation && c.hqs[h].level <= 2 && c.ends(int(h)) == int(h) && std::none_of(c.landings.begin(), c.landings.end(), [&](auto& l) { return l.live() && l.hq == int(h) && l.phase < campaign::Landing::Ashore; })) if (const auto k = calmOf(g, int(h)); k.divisions && k.quiet) out.push_back(int(h)), touched[int(h)] = k.faced;
     // Where nobody of his has an enemy before him there is no front, quiet or not: the commands at home are not asked what they do with it.
     if (std::none_of(out.begin(), out.end(), [&](int h) { return touched[h] > 0 || c.hqs[size_t(h)].ordered; })) return {};
-    std::stable_sort(out.begin(), out.end(), [&](int a, int b) { return (c.hqs[size_t(a)].wish != Hq::Content) != (c.hqs[size_t(b)].wish != Hq::Content) ? c.hqs[size_t(a)].wish != Hq::Content : (touched[a] > 0) > (touched[b] > 0); });
+    std::stable_sort(out.begin(), out.end(), [&](int a, int b) {
+        const auto rank = [&](int h) {
+            const auto wish = c.hqs[size_t(h)].wish;
+            return std::pair{wish == Hq::Worn ? 2 : wish == Hq::Finished ? 1 : 0, touched[h] > 0};
+        };
+        return rank(a) > rank(b);
+    });
     return out;
 }
 
@@ -48,11 +53,11 @@ void Ui::lullLay(app::Game& g, bool came) {
     slips_.lay({.which = kLull, .his = false, .gone = [this] { lull_ = lullCame_ = false, lullShown_.clear(), lullTop_ = 0; }}, around(g));
     lull_ = true, lullCame_ = came;
 }
-// Those he has had before him go on as they are. Whoever still asks and stood further down comes next.
+// Close in one click even if the player has not read every page.
 void Ui::lullClose(app::Game& g) {
     if (lullLies(g)) for (int h : lullShown_) g.war->nod(h);
     lullShown_.clear(), lullTop_ = 0;
-    if (!someAsk(*g.war, lulls(g))) slips_.close(kLull, around(g));
+    slips_.close(kLull, around(g));
 }
 // The button: brings it to the top; only what is seen can be put away.
 void Ui::lullOpen(app::Game& g) {
@@ -72,7 +77,7 @@ void Ui::lullTell(app::Game& g, int hq, Duty d) {
     g.report("lull: " + (n == 1 ? who : say("%d armies", n)) + ": " + kWord[int(d)]);
 }
 
-// Every hour: somebody asks what to do. The sheet comes by itself and holds the clock, unless his hands are full.
+// Restore standing duties silently. Patrol intelligence is handled separately by lullHear.
 void Ui::lullHour(app::Game& g) {
     const Campaign& c = *g.war;
     if (lullSeen_ == c.hour || !begun_) return;
@@ -84,16 +89,13 @@ void Ui::lullHour(app::Game& g) {
     // An army he has told what to do with quiet weeks goes back to it when its front is quiet again: he is not asked twice.
     for (int h : all) if (c.hqs[size_t(h)].wish == Hq::Idle) if (const auto it = dutyOf_.find(h); it != dutyOf_.end() && it->second != Duty::Usual) {
         g.war->tell(h, it->second), calmsAt_ = -1;
-        static const char* const again[] = {"", "digs again", "trains again", "patrols again", "rests again"};
-        news_.push_back({c.hour, bare(c.hqs[size_t(h)].name) + " " + again[int(it->second)] + ", as you ordered: its front is quiet.", 0, 1, true, base(g, h).at}), g.report("as he said: " + c.hqs[size_t(h)].name);
     }
-    if (lull_ || !aloft_ || !g.front || modal() || ask_ || pool_ || drawing_ || tool_ != Tool::None || slips_.his() || (!pencils_.empty() && g.paused) || teaching(g) || lead_.stage != Leading::Quiet) return;
-    // Who has the enemy before him and does not know what to do, or can no more. While he attacks somewhere, not for two weeks: until then they do as ever.
+    if (!lullReminders_ || lull_ || !aloft_ || !g.front || modal() || ask_ || pool_ || drawing_ || tool_ != Tool::None || slips_.his() || (!pencils_.empty() && g.paused) || teaching(g) || lead_.stage != Leading::Quiet) return;
     int n = 0, oldest = c.hour;
-    for (int h : all) if (const Hq& q = c.hqs[size_t(h)]; q.wish != Hq::Content && calmOf(g, h).faced) ++n, oldest = std::min<int>(oldest, q.wished);
+    for (int h : all) if (const Hq& q = c.hqs[size_t(h)]; (q.wish == Hq::Worn || q.wish == Hq::Finished) && calmOf(g, h).faced) ++n, oldest = std::min<int>(oldest, q.wished);
     bool attacks = false;
     for (size_t h = 0; h < c.hqs.size(); ++h) if (const Hq& q = c.hqs[h]; q.nation == g.nation && q.level <= 2 && !under(g, int(h)).empty()) attacks |= (q.runs && q.running.stance == Stance::Attack) || q.leave == Hq::ByCourse || (q.leave == Hq::ByStaff && q.stance == Stance::Attack);
-    if (!n || c.hour < lullAt_ + 7 * 24 || (attacks && c.hour < oldest + 14 * 24) || (poolHour_ != c.hour && askHour_ != c.hour && !evening_.due(oldest, c.hour, clockRan_))) return;
+    if (!n || c.hour < lullAt_ + 14 * 24 || (attacks && c.hour < oldest + 14 * 24) || (poolHour_ != c.hour && askHour_ != c.hour && !evening_.due(oldest, c.hour, clockRan_))) return;
     evening_.came(clockRan_);
     ++rings_, lullAt_ = c.hour, lullLay(g, true);
     sound::play(sound::Cue::Paper), g.report(say("lull: %d %s", n, n == 1 ? "army asks" : "armies ask"));
@@ -101,7 +103,7 @@ void Ui::lullHour(app::Game& g) {
 void Ui::lullHear(app::Game& g, const Event& e) {
     if (e.weight < 2) return;
     const Matter m = fromTheLine(e.text);
-    if (heed(m) == Heed::Noted && m != Matter::ThinPlace) return;       // it stands in the diary
+    if (heed(m) == Heed::Noted || m == Matter::QuietFront) return;  // Weak spots and patrol sightings remain available in HQ.
     const bool warned = m == Matter::Gathering;
     found_.push_back({e.hour, e.cell, e.hq, warned, e.hq >= 0 && e.cell >= 0 && g.war->hqs[size_t(e.hq)].shown == e.hour && g.war->hqs[size_t(e.hq)].thin == e.cell, e.text}), sound::play(warned ? sound::Cue::Telephone : sound::Cue::Telegram), g.report("found: " + e.text);
     if (heed(m) != Heed::Stops) return;
@@ -118,7 +120,7 @@ void Ui::lullSheet(Paint& p, app::Game& g) {
     const auto all = lulls(g);
     if (all.empty()) return;
     const float s = p.s, l = std::max(1.0f, s), w = kWide * s, inner = w - 28 * s, row = 21 * s;
-    const int most = 5, top = std::clamp(lullTop_, 0, std::max(0, int(all.size()) - most)), n = std::min(most, int(all.size()));
+    const int most = std::clamp(int((p.v.h / s - 190) / 112), 1, 5), top = std::clamp(lullTop_, 0, std::max(0, int(all.size()) - most)), n = std::min(most, int(all.size()));
     lullTop_ = top;
     for (int i = top; i < top + n; ++i) lullShown_.insert(all[size_t(i)]);
     std::vector<std::vector<std::string>> says;
@@ -128,7 +130,7 @@ void Ui::lullSheet(Paint& p, app::Game& g) {
         const Hq& q = c.hqs[size_t(all[size_t(i)])];
         const auto k = calmOf(g, all[size_t(i)]);
         std::string t = q.word;
-        if (q.wish == Hq::Idle) t = k.faced ? "Its front is quiet. What should it do?" : "It stands in reserve. What should it do?";
+        if (q.wish == Hq::Idle) t = k.faced ? "Staff managing the line." : "In reserve.";
         else if (q.wish == Hq::Worn) t = k.faced ? "Its men have been in the line too long. Rest them, or morale will suffer." : "Its men are tired of the work. Rest them, or morale will suffer.";
         else if (q.wish == Hq::Finished) t = q.duty == Duty::Dig ? "There is hardly anything left to build here." : q.duty == Duty::Train ? "It has learnt all it can behind a front." : "It is rested.";
         else if (t.empty()) t = q.duty == Duty::Usual ? "It digs a little and waits, and morale slowly falls." : q.duty == Duty::Dig ? say("Field works grow by about %.0f %% each week%s.", std::max(1.0f, c.pace(all[size_t(i)], Duty::Dig).works / 10), calendar::dateOf(c.hour / 24).month <= 2 ? " while the ground is frozen" : "") : q.duty == Duty::Train ? say("Its divisions fight about %.1f %% better each week, and gain less the more they know.", c.pace(all[size_t(i)], Duty::Train).better) : q.duty == Duty::Patrol ? "In two weeks it will have identified most of the enemy opposite." : say("It will be rested in %s.", k.weary < 90 ? "a week" : say("%d weeks", (k.weary + 83) / 84).c_str());
@@ -144,8 +146,8 @@ void Ui::lullSheet(Paint& p, app::Game& g) {
     p.title(x, y0 + 27 * s, "Quiet fronts", 23);
     if (int(all.size()) > n) {
         p.sign(r - 44 * s, y0 + 26 * s, say("%d to %d of %zu", top + 1, top + n, all.size()), 12, kFaint, Right);
-        button(p, {r - 40 * s, y0 + 12 * s, r - 21 * s, y0 + 30 * s}, "<", 0, false, top ? std::function<void()>([this] { lullTop_ -= 5; }) : std::function<void()>{}, kInk, "lull:up");
-        button(p, {r - 19 * s, y0 + 12 * s, r, y0 + 30 * s}, ">", 0, false, top + n < int(all.size()) ? std::function<void()>([this] { lullTop_ += 5; }) : std::function<void()>{}, kInk, "lull:down");
+        button(p, {r - 40 * s, y0 + 12 * s, r - 21 * s, y0 + 30 * s}, "<", 0, false, top ? std::function<void()>([this, most] { lullTop_ -= most; }) : std::function<void()>{}, kInk, "lull:up");
+        button(p, {r - 19 * s, y0 + 12 * s, r, y0 + 30 * s}, ">", 0, false, top + n < int(all.size()) ? std::function<void()>([this, most] { lullTop_ += most; }) : std::function<void()>{}, kInk, "lull:down");
     }
     p.t.box(x, y0 + 34 * s, r, y0 + 34 * s + l, alpha(kInk, 0.6f));
     auto chips = [&](float x0, float y, int hq, Duty now, bool patrol) {
@@ -167,13 +169,16 @@ void Ui::lullSheet(Paint& p, app::Game& g) {
         p.t.box(x, y - 4 * s, r, y - 4 * s + l, kRule);
         const Rect name{x, y, r, y + 30 * s};
         if (over(name)) p.t.box(name.x0 - 4 * s, name.y0 - 2 * s, name.x1, name.y1, alpha(kWash, 0.5f));
-        p.type(x, y + 13 * s, bare(q.name), 14, q.wish != Hq::Content ? kRed : kBlue);
-        p.sign(r, y + 13 * s, say(whole > k.divisions ? "%d of %d divisions" : whole == 1 ? "%d division" : "%d divisions", k.divisions, whole) + (k.faced ? k.foes ? say(", %d opposite, %d identified", k.foes, k.named) : ", no enemy seen opposite" : ", behind the line"), 11.5f, kFaint, Right);
+        const std::string strength = say(whole > k.divisions ? "%d of %d div." : "%d div.", k.divisions, whole) +
+            (k.faced ? k.foes ? say(", %d opposite", k.foes) : ", none seen" : ", reserve");
+        const float space = r - x - p.t.width(strength, {11.5f * s, 0, 0, 0.012f, Text::Sign}) - 8 * s;
+        p.type(x, y + 13 * s, fits(p, bare(q.name), 14, space, true), 14, q.wish == Hq::Worn ? kRed : kBlue);
+        p.sign(r, y + 13 * s, strength, 11.5f, kFaint, Right);
         // What it is worth, in what the war reckons with.
         const float quarter = (r - x) / 4;
         const std::pair<std::string, std::string> facts[] = {{"works ", say("%d %%", (k.made + 5) / 10)}, {"morale ", say("%d %%", (k.heart + 5) / 10)}, {"skill ", say("%d", (k.skill + 5) / 10)}, {"away ", say("%d %%", (k.away + 5) / 10)}};
         for (int j = 0; j < 4; ++j) { const float a = p.sign(x + quarter * float(j), y + 27 * s, facts[j].first, 11.5f, kFaint); (void)a; p.type(x + quarter * float(j) + p.t.width(facts[j].first, {11.5f * s, 0, 0, 0.012f, Text::Sign}) + 2 * s, y + 27 * s, facts[j].second, 11.5f, kInk); }
-        if (over(name)) hint_ = "Works: field works beyond what the men dig anyway. Skill: 50 is an average division. Away: in training or on leave. Click to see the army";
+        if (over(name)) hint_ = q.name + say(". %d enemy divisions identified. Click to see the army.", k.named);
         hots_.push_back({name, [this, &g, hq] { const Base b = base(g, hq); if (b.divisions) g.lookAt(b.at.x, b.at.y, std::clamp(b.wide * 3.2, 200e3, 500e3)); }, {}, "lull:show:" + q.name});
         y += 34 * s;
         chips(x, y, hq, q.duty, k.faced > 0), y += 24 * s;
