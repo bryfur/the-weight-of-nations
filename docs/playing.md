@@ -42,6 +42,11 @@ sends the divisions chosen somewhere. F6 shows supply. Click **Supply** in an at
 
 ## Direct control in battle
 
+Zoom over the battlefield to enter close combat. If the camera is near a
+battle but outside its bounds, click **Go to troops**. The dashed amber
+line marks the limit of ground orders. Clicking beyond it keeps your
+targeting tool active so you can try again.
+
 Select a company and right-click the ground to move. Right-click an enemy to
 engage it. A company may fire from its current position or seek a firing position.
 To push through contact, use **T** and click the ground, or **Ctrl + right-click**

@@ -340,11 +340,27 @@ void Ui::drawSelection(Paint& p, app::Game& g) {
     }
     if (g.hovered >= 0 && !marked(g, g.hovered) && std::find(g.selected.begin(), g.selected.end(), g.hovered) == g.selected.end())
         circle(g.hovered, g.now()->companies[size_t(g.hovered)].side == g.player ? alpha(kBlue, 0.6f) : alpha(kRed, 0.8f), 1.6f);
+    // Show the limit of direct orders as the camera approaches an edge.
+    const auto e = extent(g);
+    if (papers_ && !modal() && g.war) {
+        const double d = p.v.camera.dist * 2;
+        const double x = p.v.camera.x, y = p.v.camera.y;
+        const double l = std::max(e.x, x - d), r = std::min(e.x + e.w, x + d);
+        const double a = std::max(e.y, y - d), b = std::min(e.y + e.h, y + d);
+        const Text::Pen border{alpha(kAmber, 0.85f), kHalo, s, 10 * s, false};
+        if (l < r && a < b) {
+            for (double u : {e.x, e.x + e.w}) if (std::abs(u - x) < d)
+                p.stroke({p.at({u, a}), p.at({u, b})}, 1.5f * s, 1.5f * s, border);
+            for (double v : {e.y, e.y + e.h}) if (std::abs(v - y) < d)
+                p.stroke({p.at({l, v}), p.at({r, v})}, 1.5f * s, 1.5f * s, border);
+        }
+    }
     // Where they would go, while an order waits for its place.
     if ((tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance) && inside_ && !hot(mx_, my_)) {
         Spot to;
         auto who = able(g);
-        if (!who.empty() && who.size() <= 40 && p.v.pick(mx_, my_, to.x, to.y))
+        if (!who.empty() && who.size() <= 40 && p.v.pick(mx_, my_, to.x, to.y) &&
+            to.x >= e.x && to.y >= e.y && to.x < e.x + e.w && to.y < e.y + e.h)
             for (auto& k : formation(*g.now(), who, to.x - g.scene.x, to.y - g.scene.y)) {
                 Pixel q = p.at({g.scene.x + k.x, g.scene.y + k.y});
                 if (q.ok) p.unit(q.x, q.y, 15 * s, types[g.now()->companies[size_t(k.company)].type].branch, tool_ == Tool::Attack ? kRed : kBlue, alpha(kPaper, 0.6f));

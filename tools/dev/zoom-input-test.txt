@@ -1,0 +1,42 @@
+# start: --front
+# Zoom from the campaign into Mokra, issue an order and return to the map.
+wait 1
+click @menu:New_war
+click @choose:DE
+click @choose:begin
+wait 1
+try @read:away
+wait 0.3
+try @decide:yes
+wait 0.5
+try @ask:later
+go
+until 5:20
+key space
+look division:4th_Panzer_Division 160000
+wait 0.4
+meet @hud:army
+mousemove 640 360
+wheel 16
+wait 2
+click @field:return
+wait 2
+no @field:return
+meet @hud:map
+try @brief:away
+click @row:II./Panzer_36
+click @company:5./Pz_36
+wait 0.3
+click @field:advance
+mousemove 730 330
+wait 0.3
+click 730 330
+key h
+expect order 5./Pz 36: hold
+expect order 5./Pz 36: attack move
+click @hud:menu
+no @hud:map
+key Escape
+click @hud:map
+wait 3
+meet @hud:army

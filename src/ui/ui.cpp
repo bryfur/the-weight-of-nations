@@ -42,6 +42,10 @@ Ui::Extent Ui::extent(const app::Game& g) {
     const auto& r = g.now()->ground;
     return {g.scene.x, g.scene.y, double(r.w) * r.cell, double(r.h) * r.cell};
 }
+static bool onField(const auto& e, double x, double y) {
+    return x >= e.x && y >= e.y && x < e.x + e.w && y < e.y + e.h;
+}
+
 bool Ui::atTable(const app::Game& g, const Camera& c) {
     if (!g.now() || c.dist > 100000) return false;
     const Extent e = extent(g);
@@ -308,6 +312,11 @@ bool Ui::fieldTarget(app::Game& g, app::View& v, float x, float y) {
     else {
         if (target) at = where(g, foe);
         else if (!v.pick(x, y, at.x, at.y)) { refusal_ = "Pick a point on the ground", refusedAt_ = -1; return true; }
+        if (!onField(extent(g), at.x, at.y)) {
+            refusal_ = "Outside battlefield. Pick ground inside the boundary.";
+            refusedAt_ = -1;
+            return true;  // keep the armed tool for a valid destination
+        }
         const Order kind = tool_ == Tool::Advance ? Order::Advance :
             target || tool_ == Tool::Attack || (tool_ == Tool::None && (mod_ & SDL_KMOD_CTRL)) ? Order::Assault : Order::Move;
         routeOrder(g, kind, at);
@@ -753,13 +762,27 @@ void Ui::update(app::View& v, app::Game& g) {
     time_ = v.time, lookX_ = v.camera.x, lookY_ = v.camera.y, lookDist_ = v.camera.dist;
     if (!g.paused) clockRan_ += v.dt;
     const bool was = aloft_;
-    if (!atTable(g, v.camera) || g.formations.empty()) apart_ = false;
-    aloft_ = g.war && (apart_ || !atTable(g, v.camera));
+    const bool nearby = atTable(g, v.camera);
+    if (!nearby || g.formations.empty()) apart_ = false;
+    // A division counter can be kilometres outside the playable field. Only
+    // enter over playable ground. Keep the margin for panning back out.
+    const bool entering = was || battle_ != table(g);
+    const bool mapPicker = seat_.open || (works_.open && !works_.siting.empty());
+    aloft_ = g.war && (apart_ || !nearby || mapPicker ||
+        (entering && !onField(extent(g), v.camera.x, v.camera.y)));
     const bool free = inside_ && !busy() && !hot(mx_, my_);
     g.pointX = free ? mx_ : -1, g.pointY = free ? my_ : -1;
     over_ = free ? otherAt(v, g, mx_, my_) : Other{};
     if (menu_ && !g.paused) g.paused = true;
-    if (was != aloft_) tool_ = Tool::None, boxing_ = drawing_ = false, grip_ = NoGrip;
+    if (was != aloft_ || (!aloft_ && table(g) != battle_)) {
+        // A release in the new view must never complete the old view's gesture.
+        tool_ = Tool::None;
+        boxing_ = rightDown_ = drawing_ = seaDraws_ = mine_ = onPaper_ = moved_ = false;
+        grip_ = NoGrip;
+        seaStroke_.clear();
+        live_ = {}, stroke_ = {};
+        hint_.clear(), refusal_.clear();
+    }
     if (!was && aloft_) g.pace.release();                       // what slowed the clock down there is no reason up here
     holdPages(g), propose(g);
     if (g.trace) audit(g);
@@ -1133,8 +1156,22 @@ void Ui::overlay(app::View& v, app::Game& g) {
         if (g.trace) publish(v, g);
         return;
     }
+    auto returnToField = [&] {
+        if (!papers_ || !g.war || modal() || apart_ || !atTable(g, v.camera) ||
+            onField(extent(g), v.camera.x, v.camera.y) || g.look.wanted) return;
+        const float x = v.w / 2, s = p.s;
+        const Rect r{x - 122 * s, 84 * s, x + 122 * s, 110 * s};
+        p.t.paper(r.x0, r.y0, r.x1, r.y1, kPaper, 4 * s, s, 43);
+        button(p, r, "Outside battlefield  /  Go to troops", 0, false, [this, &g] {
+            stay();
+            const auto e = extent(g);
+            g.lookAt(e.x + e.w / 2, e.y + e.h / 2, 14000);
+            g.focus = picked_ = landing_ = table(g);
+            land(g);
+        }, kBlue, "field:return");
+    };
     if (aloft_) {
-        warOverlay(p, g), lessonSlip(p, g), leadSlip(p, g), leaving(p);
+        warOverlay(p, g), lessonSlip(p, g), leadSlip(p, g), returnToField(), leaving(p);
         if (g.trace) publish(v, g);
         return;
     }
@@ -1153,7 +1190,7 @@ void Ui::overlay(app::View& v, app::Game& g) {
             if (artillery(g)) fireSheet(p, g);
             else if (openBattalion(g) >= 0) planSheet(p, g);
         }
-        lessonSlip(p, g), leadSlip(p, g), tag(p, g);
+        lessonSlip(p, g), leadSlip(p, g), returnToField(), tag(p, g);
         modals(p, g);
     }
     leaving(p);
