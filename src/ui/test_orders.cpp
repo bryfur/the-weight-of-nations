@@ -27,6 +27,29 @@ static int east(const Battle& b, int c) { return b.companies[size_t(c)].x / 10; 
 int main() {
     {
         auto p = field();
+        check(p->enqueue(0, Order::Move, 2010, 2600) && p->enqueue(0, Order::Advance, 2020, 2600) &&
+              p->enqueue(0, Order::Assault, 2030, 2600), "three different legs, first starts immediately");
+        check(!p->enqueue(0, Order::Move, -1, 3000) && p->companies[0].route.size() == 2, "bad waypoint leaves route intact");
+        auto saved = field();
+        check(saved->load(p->save()) && saved->companies[0].route.size() == 2, "queued positions survive saving");
+        auto legacy = field();
+        check(legacy->load(p->save(17)) && legacy->companies[0].route.empty(), "older battle saves have no waypoints");
+        bool sawAdvance = false;
+        for (int n = 0; n < 36; ++n) {
+            saved->pulse();
+            sawAdvance |= saved->companies[0].order == Order::Advance;
+        }
+        check(sawAdvance && east(*saved, 0) == 2030 && saved->companies[0].route.empty(), "follow the route in order, then hold");
+        p->tell(0, Order::Hold, 2000, 2600, 0);
+        check(p->companies[0].route.empty(), "hold clears the queue");
+        p->enqueue(0, Order::Move, 2300, 2600);
+        for (size_t i = 0; i < Company::kQueue; ++i) p->enqueue(0, Order::Move, 2400 + int(i) * 10, 2600);
+        check(!p->enqueue(0, Order::Move, 3000, 2600), "queue is bounded");
+        p->release({0});
+        check(p->companies[0].route.empty() && !p->companies[0].held, "handing back the company clears its queue");
+    }
+    {
+        auto p = field();
         auto& c = p->companies[0];
         p->tell(0, Order::Move, 4000, 2600, 6);
         p->tell(0, Order::Move, 2015, 2600, 0);

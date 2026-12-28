@@ -229,6 +229,7 @@ std::vector<int> Ui::unitsAt(app::View& v, const app::Game& g, float x, float y)
 // ---- Selecting ----------------------------------------------------------------------------------------------------
 void Ui::select(app::Game& g, std::vector<int> who, bool add) {
     std::erase_if(who, [&](int i) { return !own(g, i) || g.before()->companies[size_t(i)].gone(); });
+    if (!who.empty() && observing_ == table(g)) observing_ = -2;
     if (!add) { g.selected = std::move(who); return; }
     bool all = !who.empty();                                    // picking the same again takes them out
     for (int i : who) all &= std::find(g.selected.begin(), g.selected.end(), i) != g.selected.end();
@@ -249,6 +250,71 @@ std::vector<int> Ui::able(const app::Game& g) const {
 }
 
 // ---- Orders -------------------------------------------------------------------------------------------------------
+// A ground order has the same meaning on the field and its overview.
+// Shift adds a location, never a reference to an enemy that may disappear.
+void Ui::routeOrder(app::Game& g, Order o, Spot at) {
+    const auto who = able(g);
+    if (who.empty()) {
+        refusal_ = g.selected.empty() ? "Select a company first" : "No selected company can take orders";
+        refusedAt_ = -1;
+        return;
+    }
+    if (!(mod_ & SDL_KMOD_SHIFT)) {
+        if (o == Order::Move) sendTo(g, at);
+        else command(g, o, at);
+        return;
+    }
+    Battle* b = g.orders();
+    if (!b) return;
+    int failed = 0;
+    Errand replaced;
+    for (const auto& slot : formation(*b, who, at.x - g.scene.x, at.y - g.scene.y)) {
+        const auto& c = b->companies[size_t(slot.company)];
+        const auto kind = types[c.type].branch == Branch::Artillery ? Order::Move : o;
+        if (!b->enqueue(slot.company, kind, int32_t(slot.x), int32_t(slot.y))) { ++failed; continue; }
+        replaced.who.push_back(slot.company);
+        g.report("route: " + c.name + say(" +%zu", c.route.size()));
+    }
+    if (!replaced.who.empty()) {
+        errand(g, std::move(replaced));
+        stay();
+        sound::play(sound::Cue::Pencil);
+    }
+    if (failed) refusal_ = say("%d could not add a leg. Check terrain or the 12-point limit.", failed), refusedAt_ = -1;
+}
+void Ui::routeUndo(app::Game& g) {
+    Battle* b = g.orders();
+    if (!b) return;
+    for (int i : able(g)) {
+        auto& c = b->companies[size_t(i)];
+        if (c.route.empty()) continue;
+        c.route.pop_back();
+        g.report("route undo: " + c.name + say(" +%zu", c.route.size()));
+    }
+    sound::play(sound::Cue::Pencil);
+}
+bool Ui::fieldTarget(app::Game& g, app::View& v, float x, float y) {
+    if (able(g).empty()) {
+        refusal_ = g.selected.empty() ? "Select a company first" : "They cannot take orders while retreating";
+        refusedAt_ = -1;
+        return true;
+    }
+    Spot at;
+    const auto under = unitsAt(v, g, x, y);
+    const int foe = under.empty() ? -1 : under.front();
+    const bool enemy = foe >= 0 && g.now()->companies[size_t(foe)].side != g.player;
+    const bool target = enemy && (tool_ == Tool::Attack || tool_ == Tool::None);
+    if (target && !(mod_ & SDL_KMOD_SHIFT)) strikeAt(g, able(g), foe);
+    else {
+        if (target) at = where(g, foe);
+        else if (!v.pick(x, y, at.x, at.y)) { refusal_ = "Pick a point on the ground", refusedAt_ = -1; return true; }
+        const Order kind = tool_ == Tool::Advance ? Order::Advance :
+            target || tool_ == Tool::Attack || (tool_ == Tool::None && (mod_ & SDL_KMOD_CTRL)) ? Order::Assault : Order::Move;
+        routeOrder(g, kind, at);
+    }
+    tool_ = Tool::None;
+    return true;
+}
 void Ui::command(app::Game& g, Order o, Spot to) {
     auto who = able(g);
     if (who.empty()) return;
@@ -797,6 +863,15 @@ bool Ui::down(float x, float y, int button, app::View& v, app::Game& g) {
     pressX_ = x, pressY_ = y, moved_ = false, onPaper_ = false;
     if (auto* h = hot(x, y)) {
         onPaper_ = true;
+        if (button == SDL_BUTTON_RIGHT && h->name == "field:map" && g.now() && !aloft_) {
+            const auto e = extent(g);
+            const Spot to{e.x + e.w * (x - radar_.x0) / (radar_.x1 - radar_.x0), e.y + e.h * (radar_.y1 - y) / (radar_.y1 - radar_.y0)};
+            if (tool_ == Tool::None || tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance) {
+                routeOrder(g, tool_ == Tool::Advance ? Order::Advance : tool_ == Tool::Attack || (mod_ & SDL_KMOD_CTRL) ? Order::Assault : Order::Move, to);
+                tool_ = Tool::None;
+            }
+            return true;
+        }
         pressed_ = h->r, pressedAt_ = time_;
         if (auto f = h->click; f && button == SDL_BUTTON_LEFT) f();         // a copy: what it does may redraw the papers
         return true;
@@ -807,13 +882,9 @@ bool Ui::down(float x, float y, int button, app::View& v, app::Game& g) {
     if (button == SDL_BUTTON_RIGHT) return rightDown_ = true;
     Spot at;
     bool land = v.pick(x, y, at.x, at.y);
-    if (tool_ == Tool::Move || tool_ == Tool::Attack) {
-        auto under = unitsAt(v, g, x, y);
-        if (tool_ == Tool::Attack && !under.empty() && g.now()->companies[size_t(under[0])].side != g.player) strikeAt(g, able(g), under[0]);
-        else if (land) tool_ == Tool::Move ? sendTo(g, at) : command(g, Order::Assault, at);
-        else { refusal_ = "Pick a point on the ground", refusedAt_ = -1; return true; }
-        tool_ = Tool::None, onPaper_ = true;
-        return true;
+    if (tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance) {
+        onPaper_ = true;
+        return fieldTarget(g, v, x, y);
     }
     if (tool_ >= Tool::PlanAttack) {
         if (land) drawing_ = true, from_ = to_ = at;
@@ -831,21 +902,11 @@ bool Ui::up(float x, float y, int button, int clicks, app::View& v, app::Game& g
         if (!rightDown_) return onPaper_;
         rightDown_ = false;
         if (moved_) return true;
-        if (tool_ == Tool::Move || tool_ == Tool::Attack) {
-            if (hot(x, y)) return true;
-            return down(x, y, SDL_BUTTON_LEFT, v, g);
-        }
+        if (tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance)
+            return hot(x, y) || fieldTarget(g, v, x, y);
         if (tool_ != Tool::None) { tool_ = Tool::None; return true; }
         if (bridgeOrder(g, x, y)) return true;
-        if (able(g).empty()) { refusal_ = g.selected.empty() ? "Choose somebody first: a click on a company, or a box round several" : "They can take no order now", refusedAt_ = -1; return true; }
-        Spot at;
-        auto under = unitsAt(v, g, x, y);
-        int on = under.empty() ? -1 : under[0];
-        bool enemy = on >= 0 && g.now()->companies[size_t(on)].side != g.player;
-        if (enemy) { strikeAt(g, able(g), on); return true; }
-        if (!v.pick(x, y, at.x, at.y)) { refusal_ = "Pick a point on the ground", refusedAt_ = -1; return true; }
-        mod_ & SDL_KMOD_CTRL ? command(g, Order::Assault, at) : sendTo(g, at);
-        return true;
+        return fieldTarget(g, v, x, y);
     }
     if (button != SDL_BUTTON_LEFT) return false;
     if (grip_) { grip_ = NoGrip; return true; }
@@ -989,6 +1050,7 @@ bool Ui::key(int code, int k, app::View& v, app::Game& g) {
         else openMenu();
         return true;
     // Keys that find nothing to do are left for the others.
+    case SDLK_J: if (have) tool_ = Tool::Advance; return have;
     case SDLK_M: if (have) tool_ = Tool::Move; return have;
     case SDLK_T: if (have) tool_ = Tool::Attack; return have;
     case SDLK_H: halt(g); return have;
@@ -997,7 +1059,10 @@ bool Ui::key(int code, int k, app::View& v, app::Game& g) {
     case SDLK_O: plans_ = (plans_ + 1) % 3; return true;
     case SDLK_TAB: papers_ = !papers_; return true;
     case SDLK_RETURN: return approve(g);
-    case SDLK_DELETE: case SDLK_BACKSPACE: return removeTask(g);
+    case SDLK_BACKSPACE:
+        for (int i : g.selected) if (!g.now()->companies[size_t(i)].route.empty()) { routeUndo(g); return true; }
+        return removeTask(g);
+    case SDLK_DELETE: return removeTask(g);
     case SDLK_C:                                                // to the units chosen
         if (g.selected.empty()) return false;
         {
@@ -1062,6 +1127,7 @@ void Ui::overlay(app::View& v, app::Game& g) {
     clockSheet(p, g), traySheet(p, g), hudBar(p, g), hudViews(p, g);
     if (g.now()) {
         pointed_ = g.hovered >= 0 && own(g, g.hovered) ? g.now()->companies[size_t(g.hovered)].battalion : -1;
+        if (papers_ && fieldMapOn_ && !modal()) fieldMap(p, g);
         fightStrip(p, g), bridgeSlip(p, g), telegram(p, g);     // a slip he opens himself lies over the strip
         if (papers_) {
             forceSheet(p, g), diarySheet(p, g);

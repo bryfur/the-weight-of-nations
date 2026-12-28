@@ -38,7 +38,7 @@ from the menu, by itself every morning at 05:00 and on leaving.
 
 Above about 100 km, or away from the battle, the papers are the war's: the armies, the war diary, losses, the morning report.
 There a click takes a division or a headquarters, a second click the next of a stack, a double click all of it, and a right click
-sends the divisions chosen somewhere. F6 shows supply.
+sends the divisions chosen somewhere. F6 shows supply. Click **Supply** in an attack draft to toggle the same overlay while keeping the draft open.
 
 ## Direct control in battle
 
@@ -48,7 +48,20 @@ To push through contact, use **T** and click the ground, or **Ctrl + right-click
 the ground. A regular move can stop short of enemies. Blue dashed routes show
 movement and solid red routes show assaults. **Esc** cancels targeting.
 
-Orders replace the previous route immediately. If paused, press **Space** to
+Use **J** and click for **Attack move**. The company stops to fire on contact
+and resumes when clear. Its route is green. Aim an order to check distance,
+cover and line of sight from the first selected company.
+
+Hold **Shift** while issuing orders to append up to 12 waypoints.
+Shift-clicking an enemy with the attack tool queues an assault on its
+current location. **Backspace** removes the last queued waypoint.
+On the **Field** overview, click to look or right-click to order.
+
+**Command** puts you in charge of planning. **Assist** lets staff plan while
+keeping your direct orders. **Observe** releases your companies and clears
+their routes. Selecting troops again switches you to Assist.
+
+Orders without Shift replace the previous route immediately. If paused, press **Space** to
 see troops move. Pinned companies wait until they recover. **H** holds the
 current position and **L** returns control to the battalion. A single company
 moves to the point you choose. Groups spread out and infantry may take nearby

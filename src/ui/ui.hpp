@@ -61,7 +61,7 @@ public:
 
 private:
     // ui.cpp: input and state
-    enum class Tool { None, Move, Attack, PlanAttack, PlanHold, PlanReserve, Shells, Smoke, Rail, WarAttack, WarLine, WarFront, Air, Raid, SendIn, GunsOn, SmokeOn, DiveOn, Stretch, Sea };      // Stretch: a place of our front for an ally's army, could.cpp
+    enum class Tool { None, Move, Attack, Advance, PlanAttack, PlanHold, PlanReserve, Shells, Smoke, Rail, WarAttack, WarLine, WarFront, Air, Raid, SendIn, GunsOn, SmokeOn, DiveOn, Stretch, Sea };      // Stretch: a place of our front for an ally's army, could.cpp
     enum Grip { NoGrip, Objective, Start, Width, Watch, Fire, Via, LineStart, LineEnd, LineBend, ArrowEnd };
     struct Hot { Rect r; std::function<void()> click; std::function<void(int)> wheel; std::string name = {}; int hq = -1; };     // hq: whose line on the paper of the armies. Live places on the papers, made as they are drawn
     void reset(app::View&, app::Game&);
@@ -81,6 +81,14 @@ private:
     static bool ownFight(const app::Game&, const app::Game::Fight&);
     std::vector<int> able(const app::Game&) const;             // of those selected, the ones that can take an order
     void command(app::Game&, sim::Order, Spot);
+    bool fieldTarget(app::Game&, app::View&, float x, float y);
+    void routeOrder(app::Game&, sim::Order, Spot);
+    void routeUndo(app::Game&);
+    void fieldMap(Paint&, app::Game&);
+    void fieldControl(app::Game&, int mode);
+    bool fieldMapOn_ = true;
+    Rect radar_{};
+    int observing_ = -2;
     void halt(app::Game&);
     void fallBack(app::Game&);
     void release(app::Game&);

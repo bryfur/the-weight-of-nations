@@ -260,7 +260,7 @@ public:
     };
     std::vector<Fight> fights;
     int focus = -1;                                             // the interface asks for this battle on the table; -1: none. The campaign layer clears it when that battle has closed
-    struct Command { int key; bool mine; };                     // our headquarters there give no orders of their own, or do again; given back, what the player held is released
+    struct Command { int key; bool mine; bool preserve = false; };                     // our headquarters there give no orders of their own, or do again; given back, what the player held is released
     std::vector<Command> commands;                              // asked by the interface, done by the campaign layer between two minutes
     // Before that: one battle at a time. These two go when every fight is a battle.
     int takeOver = -1;                                          // a campaign division

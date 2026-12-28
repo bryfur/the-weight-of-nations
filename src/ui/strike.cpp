@@ -261,7 +261,16 @@ float Ui::strikeRows(Paint& p, app::Game& g, const std::vector<int>& list, float
         const Rect k{r - wide - 6 * s, y - 34 * s, r + 4 * s, y - 14 * s};
         p.sign(r, y - 18.5f * s, word, 12, over(k) ? kRed : kBlue, Right), hots_.push_back({k, [this] { strikeMore_ = !strikeMore_, sound::play(sound::Cue::Slide); }, {}, "strike:facts"});
     }
-    for (size_t i = 0; i < shownFacts(w); ++i) p.sign(x, y, w.heads[i], 12.5f, kFaint), p.sign(x + (w.heads[i].empty() && w.facts[i].size() ? headed(w, i) : 62) * s, y, w.facts[i], 12.5f, w.red[i] ? kRed : kInk), y += 15 * s;
+    for (size_t i = 0; i < shownFacts(w); ++i) {
+        if (w.heads[i] == "Supply") {
+            const Rect row{x, y - 12 * s, r, y + 3 * s};
+            p.sign(x, y, "Supply", 12.5f, over(row) ? kRed : g.supplyShown ? kWell : kBlue);
+            if (over(row)) hint_ = g.supplyShown ? "Hide supply lines (F6)" : "Show supply lines without sending this order (F6)";
+            hots_.push_back({row, [&g] { g.press.push_back(SDLK_F6); }, {}, g.supplyShown ? "strike:hide-supply" : "strike:supply"});
+        } else p.sign(x, y, w.heads[i], 12.5f, kFaint);
+        p.sign(x + (w.heads[i].empty() && w.facts[i].size() ? headed(w, i) : 62) * s, y, w.facts[i], 12.5f, w.red[i] ? kRed : kInk);
+        y += 15 * s;
+    }
     y -= 5 * s;
     const Directive d = directive(g, list[0]);
     auto set = [this, &g, list](auto change) { return [this, &g, list, change] { remember(); for (int h : list) change(pencil(g, h)); }; };

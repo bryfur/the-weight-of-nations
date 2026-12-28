@@ -1,0 +1,26 @@
+# start: --front
+# Toggle supply without losing an attack draft.
+wait 1
+click @menu:New_war
+click @choose:DE
+click @choose:begin
+wait 1
+try @read:away
+wait 0.3
+try @decide:yes
+wait 0.5
+try @ask:later
+look 18.9:51.1 520000
+wait 0.5
+click @army:8th_Army
+key x
+stroke 18.6:50.9 19.6:51.0 20.63:50.87
+wait 0.3
+click @strike:supply
+wait 0.3
+click @strike:hide-supply
+wait 0.3
+meet @strike:supply
+shot supply-draft
+key Return
+expect directive 8th Army: Attack

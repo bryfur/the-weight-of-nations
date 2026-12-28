@@ -152,7 +152,7 @@ bool Game::order(int company, sim::Order o, double mapX, double mapY) {
     const sim::Mover who = armour ? std::max(sim::moverOf(c), sim::Mover::Light) : sim::Mover::Men;
     if (far && !now_->ground.path(c.x / 10, c.y / 10, x, y, who, way)) return false;
     now_->tell(company, o, x, y, 0);
-    static const char* const names[] = {"hold", "move", "assault", "fall back"};
+    static const char* const names[] = {"hold", "move", "assault", "fall back", "attack move"};
     report("order " + c.name + ": " + names[int(o)] + " to " + std::to_string(x) + "," + std::to_string(y) + " now");
     return true;
 }

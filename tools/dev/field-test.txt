@@ -1,0 +1,47 @@
+# Mokra: an assisted route, tactical overview, control changes and handoff.
+wait 2
+click @row:II./Panzer_36
+click @company:5./Pz_36
+look 5./Pz_36 3000
+wait 0.5
+click @field:advance
+mousemove 740 340
+wait 0.2
+shot field-sight
+click 740 340
+expect order 5./Pz 36: attack move
+keydown shift
+click 805 320 3
+expect route: 5./Pz 36 \+1
+click 845 275 3
+expect route: 5./Pz 36 \+2
+keyup shift
+shot field-route
+click @field:undo
+expect route undo: 5./Pz 36 \+1
+key Backspace
+expect route undo: 5./Pz 36 \+0
+no @field:undo
+click @control:Command
+expect control: command
+keydown shift
+click 810 320 3
+keyup shift
+clear
+click @control:Assist
+expect control: assist
+click @field:undo
+expect route undo: 5./Pz 36 \+0
+keydown shift
+click 810 320 3
+keyup shift
+click @field:map
+expect field map: focus
+click @hud:field
+no @field:map
+click @hud:field
+click @control:Observe
+expect control: observe
+expect release 5./Pz 36
+no @field:undo
+shot field-staff

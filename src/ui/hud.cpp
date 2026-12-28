@@ -191,6 +191,7 @@ void Ui::hudBar(Paint& p, app::Game& g) {
     };
     add(Sign::Bars, "Menu", "Menu: save, load, settings", "hud:menu", SDLK_ESCAPE, true, "", false, [this] { openMenu(); });
     if (!aloft_ && war) add(Sign::Europe, "Map", "Back to the map", "hud:map", SDLK_HOME);
+    if (!aloft_) add(Sign::Lands, "Field", "Battle overview. Left-click to look, right-click to order", "hud:field", 0, true, "", fieldMapOn_, [this] { fieldMapOn_ = !fieldMapOn_; });
     if (!aloft_) add(Sign::Page, "Orders", "What this battle is about", "hud:brief", 0, true, "", briefing_, [this] { briefing_ = !briefing_, sound::play(sound::Cue::Paper); });
     if (aloft_) {
         const campaign::Campaign& c = *g.war;

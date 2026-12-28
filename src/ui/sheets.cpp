@@ -3,6 +3,7 @@
 #include <map>
 #include <utility>
 #include "ui.hpp"
+#include "sound/cue.hpp"
 #include <SDL3/SDL.h>
 
 namespace ui {
@@ -56,7 +57,7 @@ void Ui::layout(app::View& v, app::Game& g) {
         for (auto& [h, n] : of) tall += float((n + kAcross - 1) / kAcross) * kTile + (staffs > 1 ? kHead : 0);
     }
     const float top = (kHud + 6) * s;                           // under the buttons
-    force_ = {e, top, e + w, top + (80 + std::min(tall, std::max(kTile * 3, v.h * 0.60f / s - 90 - kHud))) * s};
+    force_ = {e, top, e + w, top + (108 + std::min(tall, std::max(kTile * 3, v.h * 0.60f / s - 90 - kHud))) * s};
     const float under = aloft_ && g.war && g.front && papers_ && (g.war->season || !g.papers.empty()) ? 56 * s : e;            // below the weather
     diary_ = {v.w - e - w, under, v.w - e, under + std::clamp(v.h * 0.37f, 220 * s, 440 * s)};
     if (aloft_ && g.war && papers_) {                           // what he has ordered stands at its head, and the news keep their room below it
@@ -143,6 +144,30 @@ std::string Ui::paceWords(double times) {
 }
 
 // ---- Order of battle ----------------------------------------------------------------------------------------------
+// Observe releases the field. Assist restores staff initiative without revoking
+// direct orders. Command leaves existing plans in force but stops new staff plans.
+void Ui::fieldControl(app::Game& g, int mode) {
+    Battle* b = g.orders();
+    if (!b) return;
+    if (mode == 0) {
+        std::vector<int> all;
+        for (size_t i = 0; i < b->companies.size(); ++i) if (own(g, int(i))) all.push_back(int(i));
+        g.release(all);
+        g.selected.clear();
+        drafts_.clear();
+        watching_.errands.clear();
+        watching_.quest.on = false;
+        for (size_t h = 0; h < b->headquarters.size(); ++h) if (ownStaff(g, int(h))) b->keep(int(h), {});
+    }
+    observing_ = mode == 0 ? table(g) : -2;
+    if (const auto* f = battle(g)) g.commands.push_back({f->key, mode == 2, true});
+    else for (size_t h = 0; h < b->headquarters.size(); ++h) if (ownStaff(g, int(h))) b->take(int(h), mode == 2);
+    tool_ = Tool::None;
+    watching_.tick = -1;
+    g.report(mode == 0 ? "control: observe" : mode == 1 ? "control: assist" : "control: command");
+    sound::play(sound::Cue::Pencil);
+}
+
 void Ui::forceSheet(Paint& p, app::Game& g) {
     const float s = p.s, l = std::max(1.0f, s);
     const Rect r = force_;
@@ -186,7 +211,7 @@ void Ui::forceSheet(Paint& p, app::Game& g) {
     };
     for (int h : staffs) fill(h);
     fill(-1);
-    const float bottom = r.y1 - 34 * s;
+    const float bottom = r.y1 - 56 * s;
     auto high = [&](const Row& w) { return (w.battalions.empty() ? kHead : kTile) * s; };
     float all = 0, after = 0;
     for (auto& w : rows) all += high(w);
@@ -199,12 +224,27 @@ void Ui::forceSheet(Paint& p, app::Game& g) {
         seen = bottom - y;
         p.t.box(r.x1 - 4 * s, y + seen * above / all, r.x1 - 2 * s, y + seen * std::min(1.0f, (above + seen) / all), alpha(kInk, 0.35f));
     }
-    const Rect foot{r.x0 + 12 * s, r.y1 - 28 * s, r.x1 - 12 * s, r.y1 - 7 * s};
-    if (const auto* f = battle(g)) {                            // who gives the orders; the battle goes on either way
-        const bool mine = f->mine;
-        if (!ownFight(g, *f) && g.war && !f->ours.empty()) p.sign(foot.x0, foot.y1 - 6 * s, "Fought by the " + g.war->nations[g.war->units[size_t(f->ours[0])].nation].name, 13, kFaint);       // friends: one may look on
-        else button(p, foot, mine ? "Hand back command" : "Take command", 0, false, [&g, key = f->key, mine] { g.commands.push_back({key, !mine}); g.report(mine ? "command given back" : "command taken"); }, mine ? kInk : kBlue, mine ? "handover" : "takeover");
-    } else button(p, foot, "Hand back the battle", 0, false, [this, &g] { g.handOver = lead_.handed = true; }, kInk, "handover");
+    const auto* fight = battle(g);
+    if (!fight || ownFight(g, *fight)) {
+        const bool manual = fight ? fight->mine : !staffs.empty() && !g.now()->headquarters[size_t(staffs.front())].automatic;
+        const int mode = manual ? 2 : observing_ == table(g) ? 0 : 1;
+        const char* labels[] = {"Observe", "Assist", "Command"};
+        const char* hints[] = {"Release all direct orders and let staff lead", "Staff plans around your direct orders", "Direct the HQ yourself. Existing plans continue"};
+        int count = 0;
+        for (size_t i = 0; i < g.now()->companies.size(); ++i)
+            if (own(g, int(i)) && g.now()->companies[i].held && !g.now()->companies[i].gone()) ++count;
+        const float width = (r.x1 - x - 12 * s) / 3;
+        for (int i = 0; i < 3; ++i) {
+            const Rect box{x + float(i) * width, r.y1 - 51 * s, x + float(i + 1) * width - 3 * s, r.y1 - 29 * s};
+            button(p, box, labels[i], 0, i == mode, [this, &g, i] { fieldControl(g, i); }, kBlue, std::string("control:") + labels[i]);
+            if (over(box)) hint_ = hints[i];
+        }
+        p.sign(x, r.y1 - 11 * s, count ? say("%d directly controlled", count) : mode == 2 ? "You direct HQ" : mode == 0 ? "Staff directs all" : "Staff leads until ordered", 12, kBlue);
+        const Rect back{r.x1 - 103 * s, r.y1 - 25 * s, r.x1 - 12 * s, r.y1 - 5 * s};
+        if (!fight) button(p, back, "Hand back", 0, false, [&g, this] { g.handOver = lead_.handed = true; }, kInk, "handover");
+        else if (!manual) button(p, back, "Take HQ", 0, false, [this, &g] { fieldControl(g, 2); g.report("command taken"); }, kInk, "takeover");
+        else button(p, back, "Hand back", 0, false, [this, &g] { fieldControl(g, 0); g.report("command given back"); }, kInk, "handover");
+    } else p.sign(x, r.y1 - 18 * s, "Allied command", 13, kFaint);
     const float wide = (r.x1 - r.x0 - 14 * s) / kAcross;
     for (int at = forceTop_; at < int(rows.size()) && y + high(rows[size_t(at)]) <= bottom + 1; y += high(rows[size_t(at)]), ++at) {
         const Row& w = rows[size_t(at)];
@@ -271,6 +311,7 @@ void Ui::buttons(Paint& p, app::Game& g, Rect r) {
     bool held = false;
     for (int i : g.selected) held |= g.now()->companies[size_t(i)].held;
     if (const int b = openBattalion(g); b >= 0) held |= g.now()->battalions[size_t(b)].held;
+    int queued = 0;
     int direct = 0, pinned = 0, marching = 0, firing = 0;
     const Company* first = nullptr;
     bool mixed = false;
@@ -279,6 +320,7 @@ void Ui::buttons(Paint& p, app::Game& g, Rect r) {
         pinned += c.state == State::Stalled;
         if (!c.held) continue;
         ++direct;
+        queued = std::max(queued, int(c.route.size()));
         if (!first) first = &c;
         mixed |= c.order != first->order;
         marching += !c.path.empty();
@@ -286,18 +328,24 @@ void Ui::buttons(Paint& p, app::Game& g, Rect r) {
     }
     std::string text;
     if (!can) text = "Cannot take orders while retreating";
-    else if (tool_ == Tool::Move || tool_ == Tool::Attack)
-        text = std::string(tool_ == Tool::Move ? "Move" : "Attack") + "   /   Click target   /   Esc cancels";
+    else if (tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance)
+        text = std::string(tool_ == Tool::Move ? "Move" : tool_ == Tool::Advance ? "Attack move" : "Attack") + "   /   Click target   /   Esc cancels";
     else if (!first) text = "Right-click ground to move or enemy to attack";
     else {
         text = mixed ? "Direct orders" : first->order == Order::Assault ? "Attack" : first->order == Order::FallBack ? "Fall back" :
-            first->order == Order::Move ? "Move" : firing ? "Engage from here" : "Hold";
+            first->order == Order::Advance ? (first->fired ? "Engaging" : "Attack move") : first->order == Order::Move ? "Move" : firing ? "Engage from here" : "Hold";
         if (direct > 1) text += say("  ×%d", direct);
         if (pinned) text += say("   /   %d pinned", pinned);
         if (g.paused) text += "   /   Space to resume";
         else if (!pinned && marching && first->order == Order::Move) text += "   /   Stops short of enemies";
     }
     p.sign(r.x0, r.y0 - 7 * s, fits(p, text, 12, r.x1 - r.x0), 12, !can || pinned ? kRed : kBlue);
+    const Rect advance{r.x0, r.y0 + 27 * s, r.x0 + 101 * s, r.y1 + 27 * s};
+    button(p, advance, "Attack move", 0, tool_ == Tool::Advance, can ? std::function<void()>([this] { tool_ = Tool::Advance; }) : nullptr, kWell, "field:advance");
+    if (over(advance)) hint_ = "J   /   Stop to fire, then continue to the destination";
+    if (queued) {
+        button(p, {advance.x1 + gap, advance.y0, r.x1, advance.y1}, say("Undo last (+%d)", queued).c_str(), 0, false, [this, &g] { routeUndo(g); }, kInk, "field:undo");
+    } else p.sign(r.x1, advance.y0 + 15 * s, "Shift + right-click to queue", 12, kFaint, Right);
     const float w = (r.x1 - r.x0 - gap * 4) / 5;
     auto at = [&](int i, float n = 1) { return Rect{r.x0 + float(i) * (w + gap), r.y0, r.x0 + float(i) * (w + gap) + w * n, r.y1}; };
     auto f = [&](std::function<void()> c) { return can ? c : std::function<void()>{}; };
@@ -322,7 +370,7 @@ void Ui::companySheet(Paint& p, app::Game& g, int i) {
     for (int k = 0; k < kGroups; ++k) lines += t.group[k].weapon >= 0;
     const auto& current = g.now()->companies[size_t(i)];
     auto words = p.wrap(words_.doing(g, current.held ? current : c), 13.5f, w - 24 * s);
-    const float h = (56 + float(words.size()) * 16 + 10 + float(lines) * 19 + 8 + 3 * 16 + 64) * s, x0 = kEdge * s, y0 = p.v.h - kEdge * s - h;
+    const float h = (56 + float(words.size()) * 16 + 10 + float(lines) * 19 + 8 + 3 * 16 + 91) * s, x0 = kEdge * s, y0 = p.v.h - kEdge * s - h;
     unit_ = {x0, y0, x0 + w, y0 + h};
     const Laid laid = lay(p, 3);
     p.sheet(unit_, 3);
@@ -370,7 +418,7 @@ void Ui::companySheet(Paint& p, app::Game& g, int i) {
         p.sign(x, y, name, 13), p.gauge({x + 98 * s, y - 8 * s, r, y}, v, bad ? kRed : well), y += 16 * s;
     };
     scale("Cohesion", float(c.cohesion) / 1000, c.cohesion < 600), scale("Suppression", float(c.suppression) / 1000, c.suppression > 400, alpha(kInk, 0.6f)), scale("Dug in", float(c.dug) / 1000, false, alpha(kInk, 0.6f));
-    buttons(p, g, {x, y0 + h - 34 * s, r, y0 + h - 11 * s});
+    buttons(p, g, {x, y0 + h - 61 * s, r, y0 + h - 38 * s});
 }
 
 void Ui::groupSheet(Paint& p, app::Game& g) {
@@ -392,7 +440,7 @@ void Ui::groupSheet(Paint& p, app::Game& g) {
         words = p.wrap(held == int(g.selected.size()) ? "Under your orders." : words_.doing(g, b.battalions[size_t(open)]), 13.5f, w - 24 * s);
     }
     const bool rest = show < g.selected.size();
-    const float h = (62 + float(words.size()) * 16 + float(show + rest) * 20 + 68) * s, x0 = kEdge * s, y0 = p.v.h - kEdge * s - h;
+    const float h = (62 + float(words.size()) * 16 + float(show + rest) * 20 + 95) * s, x0 = kEdge * s, y0 = p.v.h - kEdge * s - h;
     unit_ = {x0, y0, x0 + w, y0 + h};
     const Laid laid = lay(p, 4);
     p.sheet(unit_, 4);
@@ -425,7 +473,7 @@ void Ui::groupSheet(Paint& p, app::Game& g) {
         y += 20 * s;
     }
     if (rest) p.sign(x + 25 * s, y + 1.5f * s, say("and %zu more", g.selected.size() - show), 12, kFaint);
-    buttons(p, g, {x, y0 + h - 34 * s, r, y0 + h - 11 * s});
+    buttons(p, g, {x, y0 + h - 61 * s, r, y0 + h - 38 * s});
 }
 
 // ---- War diary ----------------------------------------------------------------------------------------------------
@@ -765,9 +813,22 @@ void Ui::tag(Paint& p, app::Game& g) {
     if (p.v.time - refusedAt_ < 1.8 && !refusal_.empty()) a = refusal_, ink = kRed;
     else if (!autosave_.warning.empty()) a = autosave_.warning, ink = kRed;
     else if (!hint_.empty()) a = std::exchange(hint_, "");
-    else if ((tool_ == Tool::Move || tool_ == Tool::Attack) && !hot(mx_, my_)) {
-        a = tool_ == Tool::Move ? "Move here" : "Attack here";
-        b = "Click to order";
+    else if ((tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance) && !hot(mx_, my_)) {
+        a = tool_ == Tool::Move ? "Move here" : tool_ == Tool::Advance ? "Attack move" : "Attack here";
+        Spot at;
+        const auto& ground = g.now()->ground;
+        if (p.v.pick(mx_, my_, at.x, at.y) && !g.selected.empty()) {
+            const int tx = int(at.x - g.scene.x), ty = int(at.y - g.scene.y);
+            if (tx < 0 || ty < 0 || !ground.inside(tx / ground.cell, ty / ground.cell)) b = "Outside battlefield";
+            else {
+                const auto& c = g.now()->companies[size_t(g.selected.front())];
+                const auto cover = ground.coverAt(tx, ty);
+                const float los = ground.view(c.x / 10, c.y / 10, tx, ty);
+                b = std::string(cover == Wood ? "Woods" : cover == Buildings ? "Buildings" : cover == Water ? "Water" : "Open") +
+                    say("   /   %.0f m", std::hypot(tx - c.x / 10., ty - c.y / 10.)) +
+                    (los == 0 ? "   /   Sight blocked" : los < 1 ? "   /   Partial sight" : "   /   Clear sight");
+            }
+        }
     }
     else if (aimTag(g, a, b, ink)) {}
     else if (g.hovered >= 0 && !marked(g, g.hovered)) {

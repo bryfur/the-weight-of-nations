@@ -215,19 +215,110 @@ void Ui::drawOrders(Paint& p, app::Game& g) {
             for (size_t k = begin; k >= 2; k -= 2)              // the squares of the way, thinned out so that it runs smoothly
                 if (k == 2 || (begin - k) / 2 % 5 == 4) way.push_back({g.scene.x + path[k - 2], g.scene.y + path[k - 1]});
             const bool attack = o == Order::Assault, back = o == Order::FallBack;
-            const Text::Pen pen{alpha(attack ? kRed : kBlue, strength), alpha(kHalo, strength * 0.85f), 1.4f * s, attack ? 0 : back ? 5 * s : 12 * s, false};
+            const Text::Pen pen{alpha(attack ? kRed : o == Order::Advance ? kWell : kBlue, strength), alpha(kHalo, strength * 0.85f), 1.4f * s, attack ? 0 : back ? 5 * s : 12 * s, false};
             p.arrow(p.path(way), 1.8f * s, (attack ? 3.0f : 2.0f) * s, (attack ? 13 : 10) * s, pen);
         };
         const bool led = chosen && whole && !c.held;            // the battalion's arrow says it already
         draw(c.path, c.order, told ? 0.35f : led ? 0.30f : chosen ? 0.95f : 0.45f);
         if (told) draw(c.told.path, c.told.order, chosen ? 0.95f : 0.45f);
         if (!chosen || led) continue;
+        if (c.state == State::Stalled || c.state == State::Withdrawing || c.state == State::Routed) {
+            auto a = p.at(where(g, i));
+            label(p, {{a.x, a.y - 24 * s, a.ok}}, c.state == State::Stalled ? "Pinned" : "Retreating", kRed, true);
+        }
+        Spot prev{g.scene.x + c.goalX / 10., g.scene.y + c.goalY / 10.};
+        int index = 1;
+        for (const auto& leg : c.route) {
+            const Spot next{g.scene.x + leg.x, g.scene.y + leg.y};
+            const auto ink = leg.order == Order::Assault ? kRed : leg.order == Order::Advance ? kWell : kBlue;
+            p.arrow(p.path({prev, next}), 1.6f * s, 2 * s, 9 * s, {ink, kHalo, s, 6 * s, false});
+            if (const auto a = p.at(next); a.ok) {
+                p.t.disc(a.x, a.y, 9 * s, ink, kPaper);
+                p.sign(a.x, a.y + 4 * s, say("%d", index), 12, kCream, Centre);
+            }
+            prev = next;
+            ++index;
+        }
         const bool going = told ? !c.told.path.empty() : !c.path.empty();
         const Pixel q = p.at(told ? Spot{g.scene.x + c.told.x, g.scene.y + c.told.y} : Spot{g.scene.x + c.goalX / 10.0, g.scene.y + c.goalY / 10.0});
         if (going && q.ok) p.unit(q.x, q.y, 15 * s, types[c.type].branch, alpha(kBlue, 0.75f), alpha(kPaper, 0.55f));
         const int at = told ? c.told.at : c.wait > 0 && going ? b.tick + c.wait : 0;
         if (at && times.insert(at).second) label(p, {{q.x, q.y + 24 * s, q.ok}, {q.x + 34 * s, q.y + 5 * s, q.ok}, {q.x, q.y - 14 * s, q.ok}}, clock(at), kBlue, true);
     }
+}
+
+// North-up overview. Use only contacts known on the displayed beat.
+void Ui::fieldMap(Paint& p, app::Game& g) {
+    if (openBattalion(g) >= 0 || briefing_ || proposing(g) >= 0 || artillery(g)) return;
+    const auto e = extent(g);
+    if (e.w <= 0 || e.h <= 0) return;
+    const float s = p.s, fit = std::min(184 * s / float(e.w), 152 * s / float(e.h));
+    const float r = p.v.w - 20 * s, b = p.v.h - 60 * s;
+    const float w = float(e.w) * fit, h = float(e.h) * fit, x = r - w, y = b - h;
+    if (y < diary_.y1 + 30 * s) return;
+    radar_ = {x, y, r, b};
+    const auto& seen = *g.before();
+    p.t.paper(x - 7 * s, y - 24 * s, r + 7 * s, b + 7 * s, kPaper, 5 * s, s, 43);
+    p.sign(x, y - 7 * s, "BATTLEFIELD", 12, kInk);
+    p.sign(r, y - 7 * s, "N ↑", 12, kBlue, Right);
+    p.t.box(x, y, r, b, rgb(0xd0c9a5));
+    constexpr int n = 48;
+    const float dx = w / n, dy = h / n;
+    for (int j = 0; j < n; ++j) for (int i = 0; i < n; ++i) {
+        const auto k = seen.ground.coverAt(int32_t((i + 0.5) * e.w / n), int32_t((j + 0.5) * e.h / n));
+        if (k == sim::Open) continue;
+        const float u = x + float(i) * dx, v = b - float(j) * dy;
+        p.t.box(u, v - dy, u + dx, v, k == Wood ? rgb(0x9da781) : k == Water ? rgb(0x92adba) : rgb(0xa3927d));
+    }
+    auto px = [&](double a) { return x + std::clamp(float(a) * fit, 0.f, w); };
+    auto py = [&](double a) { return b - std::clamp(float(a) * fit, 0.f, h); };
+    for (size_t i = 0; i < seen.companies.size(); ++i) {
+        const auto& c = seen.companies[i];
+        if (!visible(g, c)) continue;
+        const auto u = px(c.x / 10.), v = py(c.y / 10.);
+        const bool selected = std::find(g.selected.begin(), g.selected.end(), int(i)) != g.selected.end();
+        p.t.disc(u, v, (selected ? 3.7f : 2.1f) * s, c.side == g.player ? kBlue : kRed, selected ? kCream : kPaper);
+    }
+    for (int i : g.selected) {
+        const auto& c = g.now()->companies[size_t(i)];
+        if (!c.held) continue;
+        float a = px(c.x / 10.), d = py(c.y / 10.);
+        auto leg = [&](double mx, double my, Order o) {
+            const auto u = px(mx), v = py(my);
+            const auto ink = o == Order::Assault ? kRed : o == Order::Advance ? kWell : kBlue;
+            p.t.line(a, d, u, v, s, ink), p.t.disc(u, v, 2 * s, kPaper, ink);
+            a = u, d = v;
+        };
+        if (!c.path.empty()) leg(c.goalX / 10., c.goalY / 10., c.order);
+        for (const auto& q : c.route) leg(q.x, q.y, q.order);
+    }
+    for (size_t i = 0; i < seen.headquarters.size(); ++i) {
+        const auto& hq = seen.headquarters[i];
+        if (!ownStaff(g, int(i)) || (hq.goalX == 0 && hq.goalY == 0)) continue;
+        p.cross(px(hq.goalX), py(hq.goalY), 4 * s, 2 * s, kInk);
+    }
+    // Project the four corners of the camera footprint, even at a low angle.
+    const auto& view = p.v;
+    const float cx = px(view.camera.x - e.x), cy = py(view.camera.y - e.y);
+    float lastX = 0, lastY = 0;
+    bool last = false;
+    for (int i : {0, 1, 3, 2, 0}) {
+        Spot spot_;
+        const bool ok = p.v.pick(i & 1 ? view.w : 0.f, i & 2 ? view.h : 0.f, spot_.x, spot_.y);
+        if (ok) {
+            const float u = px(spot_.x - e.x), v = py(spot_.y - e.y);
+            if (last) p.t.line(lastX, lastY, u, v, 1.5f * s, kInk);
+            lastX = u, lastY = v;
+        }
+        last = ok;
+    }
+    p.t.frame(cx - 3 * s, cy - 3 * s, cx + 3 * s, cy + 3 * s, s, kCream);
+    hots_.push_back({radar_, [this, &g, e, x, b, w, h] {
+        stay();
+        g.lookAt(e.x + e.w * (mx_ - x) / w, e.y + e.h * (b - my_) / h);
+        g.report("field map: focus");
+    }, {}, "field:map"});
+    if (over(radar_)) hint_ = "Click to look   /   Right-click to move   /   Shift to queue";
 }
 
 void Ui::drawSelection(Paint& p, app::Game& g) {
@@ -250,7 +341,7 @@ void Ui::drawSelection(Paint& p, app::Game& g) {
     if (g.hovered >= 0 && !marked(g, g.hovered) && std::find(g.selected.begin(), g.selected.end(), g.hovered) == g.selected.end())
         circle(g.hovered, g.now()->companies[size_t(g.hovered)].side == g.player ? alpha(kBlue, 0.6f) : alpha(kRed, 0.8f), 1.6f);
     // Where they would go, while an order waits for its place.
-    if ((tool_ == Tool::Move || tool_ == Tool::Attack) && inside_ && !hot(mx_, my_)) {
+    if ((tool_ == Tool::Move || tool_ == Tool::Attack || tool_ == Tool::Advance) && inside_ && !hot(mx_, my_)) {
         Spot to;
         auto who = able(g);
         if (!who.empty() && who.size() <= 40 && p.v.pick(mx_, my_, to.x, to.y))

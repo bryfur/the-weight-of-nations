@@ -76,7 +76,7 @@ std::string Words::doing(const app::Game& g, const sim::Company& c) const {
     else if (c.wait > 0) s = (c.order == Order::Assault ? "Attacks " : c.order == Order::FallBack ? "Falls back to " : "Moves to ") + there + " at " + clock(g.now()->tick + c.wait) + ".";
     else {
         const double metres = std::hypot(c.goalX - c.x, c.goalY - c.y) / 10;
-        s = (c.order == Order::Assault ? "Attacking " : c.order == Order::FallBack ? "Falling back to " : "On the way to ") + there +
+        s = (c.order == Order::Advance ? "Advancing to " : c.order == Order::Assault ? "Attacking " : c.order == Order::FallBack ? "Falling back to " : "On the way to ") + there +
             (metres < 1000 ? say(", %.0f m to go.", metres) : say(", %.1f km to go.", metres / 1000));
     }
     if (c.told.at >= 0) {

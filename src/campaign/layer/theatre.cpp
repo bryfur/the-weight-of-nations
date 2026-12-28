@@ -491,7 +491,7 @@ void Theatre::obey(Game& g) {
         if (!f) continue;                                       // it is over
         if (k.mine && std::none_of(f->members.begin(), f->members.end(), [&](auto& m) { return m.here && war_->units[size_t(m.unit)].nation == player_; })) continue;       // friends' own affair
         auto& b = *f->battle;
-        if (!k.mine) {                                          // what he held goes back to its battalions, and they to their staffs
+        if (!k.mine && !k.preserve) {                           // what he held goes back to its battalions, and they to their staffs
             std::vector<int> held;
             for (size_t i = 0; i < b.companies.size(); ++i) if (b.companies[i].side == g.player && b.companies[i].held) held.push_back(int(i));
             b.release(held);
